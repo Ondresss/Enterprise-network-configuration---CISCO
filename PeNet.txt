@@ -1,0 +1,227 @@
+PEnet#show run
+Building configuration...
+
+Current configuration : 4683 bytes
+!
+! Last configuration change at 18:02:24 UTC Sun Apr 26 2026
+!
+version 15.9
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+!
+hostname PEnet
+!
+boot-start-marker
+boot-end-marker
+!
+!
+vrf definition VRF_B
+ rd 1:11
+ !
+ address-family ipv4
+ exit-address-family
+ !
+ address-family ipv6
+ exit-address-family
+          
+PEnet#
+PEnet#
+PEnet#
+PEnet#
+PEnet#
+PEnet#show run
+Building configuration...
+
+Current configuration : 4683 bytes
+!
+! Last configuration change at 18:02:24 UTC Sun Apr 26 2026
+!
+version 15.9
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+!
+hostname PEnet
+!
+boot-start-marker
+boot-end-marker
+!
+!
+vrf definition VRF_B
+ rd 1:11
+ !
+ address-family ipv4
+ exit-address-family
+ !
+ address-family ipv6
+ exit-address-family
+!         
+!         
+no aaa new-model
+!         
+!         
+!         
+mmi polling-interval 60
+no mmi auto-configure
+no mmi pvc
+mmi snmp-timeout 180
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+no ip domain lookup
+ip cef    
+ipv6 unicast-routing
+ipv6 cef  
+!         
+multilink bundle-name authenticated
+!         
+!         
+!         
+!         
+!         
+redundancy
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+interface Loopback0
+ ip address 33.33.33.33 255.255.255.255
+ ip router isis 1
+!         
+interface Loopback1
+ ip address 33.111.33.33 255.255.255.255
+ ip router isis 1
+ ipv6 enable
+!         
+interface Loopback789
+ vrf forwarding VRF_B
+ no ip address
+ ipv6 address 2001:7:8:9::1/64
+!         
+interface Tunnel64
+ vrf forwarding VRF_B
+ no ip address
+ no ip redirects
+ ipv6 address 2002:2121:2121:1::1/64
+ ipv6 address 2002:216F:2121:1::1/64
+ ipv6 enable
+ ipv6 mtu 1400
+ no ipv6 redirects
+ tunnel source Loopback1
+ tunnel mode ipv6ip 6to4
+ tunnel path-mtu-discovery
+!         
+interface GigabitEthernet0/0
+ no ip address
+ shutdown 
+ duplex auto
+ speed auto
+ media-type rj45
+!         
+interface GigabitEthernet0/1
+ mtu 1508 
+ ip address 10.0.1.5 255.255.255.254
+ ip router isis 1
+ duplex auto
+ speed auto
+ media-type rj45
+ mpls ip  
+!         
+router isis 1
+ net 49.0001.0330.3303.3033.00
+ is-type level-2-only
+ log-adjacency-changes
+!         
+ip forward-protocol nd
+!         
+!         
+no ip http server
+no ip http secure-server
+ip route vrf VRF_B 11.111.11.11 255.255.255.255 GigabitEthernet0/1 10.0.1.5
+ip route vrf VRF_B 22.111.22.22 255.255.255.255 GigabitEthernet0/1 10.0.1.5
+!         
+ip access-list standard PL_LDP_ONLY_AToM
+ip access-list standard PL_LDP_ONLY_LOOP0
+ permit 11.11.11.11
+ permit 22.22.22.22
+ permit 33.33.33.33
+ permit 111.111.111.111
+ip access-list standard PL_TUNNEL_NO_LABEL
+!         
+!         
+ip prefix-list PL_LDP_ONLY_AToM seq 5 permit 22.22.22.22/32
+ip prefix-list PL_LDP_ONLY_AToM seq 10 permit 33.33.33.33/32
+ip prefix-list PL_LDP_ONLY_AToM seq 15 permit 11.11.11.11/32
+!         
+ip prefix-list PL_TUNNEL_NO_LABEL seq 5 deny 11.111.11.11/32
+ip prefix-list PL_TUNNEL_NO_LABEL seq 10 deny 22.111.22.22/32
+ip prefix-list PL_TUNNEL_NO_LABEL seq 15 deny 33.111.33.33/32
+ip prefix-list PL_TUNNEL_NO_LABEL seq 20 permit 0.0.0.0/0 ge 32
+ipv6 route vrf VRF_B 2001:DB8:B:1::/64 Tunnel64 2002:B6F:B0B:1::1
+ipv6 route vrf VRF_B 2001:DB8:B:2::/64 Tunnel64 2002:166F:1616:1::1
+ipv6 route vrf VRF_B 2001:DB8:B:101::/64 Tunnel64 2002:B6F:B0B:1::1
+ipv6 route vrf VRF_B 2001:DB8:B:102::/64 Tunnel64 2002:166F:1616:1::1
+ipv6 route vrf VRF_B 2002::/16 Tunnel64
+ipv6 ioam timestamp
+!         
+!         
+!         
+control-plane
+!         
+banner exec ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+banner incoming ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+banner login ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+!         
+line con 0
+line aux 0
+line vty 0 4
+ login    
+ transport input none
+!         
+no scheduler allocate
+!         
+end 

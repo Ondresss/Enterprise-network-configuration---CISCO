@@ -1,0 +1,267 @@
+Building configuration...
+
+Current configuration : 5745 bytes
+!
+! Last configuration change at 08:36:01 UTC Sun Apr 26 2026
+!
+version 15.9
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+!
+hostname R2
+!
+boot-start-marker
+boot-end-marker
+!
+!
+vrf definition VRF_A
+ rd 1:10
+ !
+ address-family ipv4
+  route-target export 1:10
+  route-target import 1:100
+ exit-address-family
+ !        
+ address-family ipv6
+ exit-address-family
+!         
+vrf definition VRF_B
+ rd 1:11  
+ !        
+ address-family ipv4
+  route-target export 1:11
+  route-target import 1:11
+ exit-address-family
+ !        
+ address-family ipv6
+ exit-address-family
+!         
+vrf definition VRF_T
+ rd 1:100 
+ !        
+ address-family ipv4
+  route-target export 1:100
+  route-target import 1:10
+ exit-address-family
+ !        
+ address-family ipv6
+ exit-address-family
+!         
+!         
+no aaa new-model
+!         
+!         
+!         
+mmi polling-interval 60
+no mmi auto-configure
+no mmi pvc
+mmi snmp-timeout 180
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+ip cef    
+ipv6 unicast-routing
+ipv6 cef  
+!         
+multilink bundle-name authenticated
+!         
+!         
+!         
+!         
+!         
+redundancy
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+interface Loopback10
+ vrf forwarding VRF_A
+ ip address 172.16.255.2 255.255.255.255
+ ipv6 enable
+ ospfv3 10 ipv4 area 0
+!         
+interface Loopback11
+ vrf forwarding VRF_B
+ ip address 192.168.255.2 255.255.255.255
+ ipv6 enable
+!         
+interface Loopback100
+ vrf forwarding VRF_A
+ ip address 172.16.100.101 255.255.255.255
+!         
+interface GigabitEthernet0/0
+ no ip address
+ shutdown 
+ duplex auto
+ speed auto
+ media-type rj45
+!         
+interface GigabitEthernet0/1
+ vrf forwarding VRF_A
+ ip address 172.16.2.254 255.255.255.0
+ duplex auto
+ speed auto
+ media-type rj45
+ ipv6 enable
+ ospfv3 10 ipv4 area 0
+!         
+interface GigabitEthernet0/2
+ vrf forwarding VRF_B
+ ip address 192.168.2.254 255.255.255.0
+ duplex auto
+ speed auto
+ media-type rj45
+ ipv6 address 2001:DB8:B:2::B/64
+ ipv6 enable
+ ospfv3 11 ipv4 area 0
+!         
+interface GigabitEthernet0/3
+ no ip address
+ duplex auto
+ speed auto
+ media-type rj45
+!         
+interface GigabitEthernet0/3.11
+ encapsulation dot1Q 11
+ vrf forwarding VRF_B
+ ipv6 address 2001:DB8:B:102::2/64
+!         
+interface GigabitEthernet0/3.100
+ encapsulation dot1Q 100
+ vrf forwarding VRF_T
+ ip address 172.16.100.7 255.255.255.254
+ no keepalive
+!         
+interface GigabitEthernet0/4
+ no ip address
+ duplex auto
+ speed auto
+ media-type rj45
+!         
+interface GigabitEthernet0/4.10
+ encapsulation dot1Q 10
+ vrf forwarding VRF_A
+ ip address 172.16.100.3 255.255.255.254
+ ipv6 enable
+ ospfv3 10 ipv4 area 0
+!         
+interface GigabitEthernet0/4.11
+ encapsulation dot1Q 11
+ vrf forwarding VRF_B
+ ip address 192.168.100.3 255.255.255.254
+ ipv6 enable
+!         
+router ospfv3 10
+ router-id 172.16.255.2
+ !        
+ address-family ipv4 unicast vrf VRF_A
+  distance 15
+  capability vrf-lite
+ exit-address-family
+!         
+router ospfv3 11
+ router-id 192.168.255.2
+ !        
+ address-family ipv4 unicast vrf VRF_B
+  capability vrf-lite
+ exit-address-family
+!         
+router bgp 22
+ bgp router-id 192.168.255.2
+ bgp log-neighbor-changes
+ !        
+ address-family ipv4 vrf VRF_A
+  redistribute connected
+  redistribute ospfv3 10
+ exit-address-family
+ !        
+ address-family ipv4 vrf VRF_B
+  redistribute connected
+  redistribute static
+  neighbor 2.2.2.11 remote-as 1
+  neighbor 2.2.2.11 ebgp-multihop 2
+  neighbor 2.2.2.11 update-source Loopback11
+  neighbor 2.2.2.11 activate
+ exit-address-family
+ !        
+ address-family ipv4 vrf VRF_T
+  redistribute connected
+  redistribute static
+ exit-address-family
+!         
+ip forward-protocol nd
+!         
+!         
+no ip http server
+no ip http secure-server
+ip route 2.2.2.11 255.255.255.255 192.168.100.2
+ip route vrf VRF_A 172.16.1.0 255.255.255.0 172.16.100.2
+ip route vrf VRF_A 172.16.100.100 255.255.255.255 172.16.100.6
+ip route vrf VRF_B 2.2.2.11 255.255.255.255 192.168.100.2
+ip route vrf VRF_T 172.16.1.0 255.255.255.0 172.16.100.6 200
+!         
+ipv6 route vrf VRF_B ::/0 2001:DB8:B:102::1
+ipv6 route ::/0 2001:DB8:B:100:2::1
+ipv6 ioam timestamp
+!         
+!         
+!         
+control-plane
+!         
+banner exec ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+banner incoming ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+banner login ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+!         
+line con 0
+line aux 0
+line vty 0 4
+ login    
+ transport input none
+!         
+no scheduler allocate
+!         
+end  

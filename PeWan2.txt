@@ -1,0 +1,227 @@
+PEwan2#show running-config 
+Building configuration...
+
+Current configuration : 4797 bytes
+!
+! Last configuration change at 21:05:20 UTC Fri Apr 24 2026
+!
+version 15.9
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+!
+hostname PEwan2
+!
+boot-start-marker
+boot-end-marker
+!
+!
+vrf definition VRF_A
+ rd 1:10
+ !
+ address-family ipv4
+  route-target export 1:10
+  route-target import 1:12
+  route-target import 1:10
+ exit-address-family
+ !        
+ address-family ipv6
+ exit-address-family
+!         
+vrf definition VRF_B
+ rd 1:11  
+ !        
+ address-family ipv4
+  route-target export 1:11
+  route-target import 1:11
+  route-target import 1:100
+  route-target import 1:12
+ exit-address-family
+ !        
+ address-family ipv6
+ exit-address-family
+!         
+!         
+no aaa new-model
+!         
+!         
+!         
+mmi polling-interval 60
+no mmi auto-configure
+no mmi pvc
+mmi snmp-timeout 180
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+ip cef    
+ipv6 unicast-routing
+ipv6 cef  
+!         
+multilink bundle-name authenticated
+!         
+!         
+!         
+!         
+!         
+redundancy
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+!         
+interface Loopback0
+ ip address 2.2.2.2 255.255.255.255
+ ip ospf 1 area 0
+!         
+interface Loopback11
+ vrf forwarding VRF_B
+ ip address 2.2.2.11 255.255.255.255
+!         
+interface GigabitEthernet0/0
+ no ip address
+ shutdown 
+ duplex auto
+ speed auto
+ media-type rj45
+!         
+interface GigabitEthernet0/1
+ no ip address
+ duplex auto
+ speed auto
+ media-type rj45
+!         
+interface GigabitEthernet0/1.10
+ encapsulation dot1Q 10
+ vrf forwarding VRF_A
+ ip address 172.16.100.2 255.255.255.254
+ ipv6 enable
+ ospfv3 10 ipv4 area 0
+!         
+interface GigabitEthernet0/1.11
+ encapsulation dot1Q 11
+ vrf forwarding VRF_B
+ ip address 192.168.100.2 255.255.255.254
+ ipv6 enable
+!         
+interface GigabitEthernet0/2
+ ip address 10.0.1.5 255.255.255.254
+ ip ospf 1 area 0
+ duplex auto
+ speed auto
+ media-type rj45
+ mpls ip  
+!         
+interface GigabitEthernet0/3
+ no ip address
+ shutdown 
+ duplex auto
+ speed auto
+ media-type rj45
+!         
+interface GigabitEthernet0/4
+ no ip address
+ shutdown 
+ duplex auto
+ speed auto
+ media-type rj45
+!         
+router ospfv3 10
+ router-id 2.2.2.2
+ !        
+ address-family ipv4 unicast vrf VRF_A
+  redistribute bgp 1
+  domain-id type 8005 value 101010101010
+ exit-address-family
+!         
+router ospf 1
+!         
+router bgp 1
+ bgp log-neighbor-changes
+ neighbor 100.100.100.100 remote-as 1
+ neighbor 100.100.100.100 update-source Loopback0
+ !        
+ address-family vpnv4
+  neighbor 100.100.100.100 activate
+  neighbor 100.100.100.100 send-community both
+  neighbor 100.100.100.100 next-hop-self
+ exit-address-family
+ !        
+ address-family ipv4 vrf VRF_A
+  redistribute ospfv3 10
+ exit-address-family
+ !        
+ address-family ipv4 vrf VRF_B
+  neighbor 192.168.255.2 remote-as 22
+  neighbor 192.168.255.2 ebgp-multihop 2
+  neighbor 192.168.255.2 update-source Loopback11
+  neighbor 192.168.255.2 activate
+ exit-address-family
+!         
+ip forward-protocol nd
+!         
+!         
+no ip http server
+no ip http secure-server
+ip route vrf VRF_B 192.168.255.2 255.255.255.255 192.168.100.3
+!         
+ipv6 ioam timestamp
+!         
+!         
+!         
+control-plane
+!         
+banner exec ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+banner incoming ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+banner login ^C
+**************************************************************************
+* IOSv is strictly limited to use for evaluation, demonstration and IOS  *
+* education. IOSv is provided as-is and is not supported by Cisco's      *
+* Technical Advisory Center. Any use or disclosure, in whole or in part, *
+* of the IOSv Software or Documentation to any third party for any       *
+* purposes is expressly prohibited except as otherwise authorized by     *
+* Cisco in writing.                                                      *
+**************************************************************************^C
+!         
+line con 0
+line aux 0
+line vty 0 4
+ login    
+ transport input none
+!         
+no scheduler allocate
+!         
+end   

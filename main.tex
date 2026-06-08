@@ -1,0 +1,2295 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{xcolor}
+
+% Definice barev pro hezčí vzhled
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.96}
+\definecolor{keywordblue}{rgb}{0.1,0.1,0.8}
+
+% Vlastní styl pro konfigurace
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegray},
+    keywordstyle=\color{keywordblue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{magenta},
+    basicstyle=\ttfamily\small,          
+    breakatwhitespace=false,         
+    breaklines=true,               
+    captionpos=b,                 
+    keepspaces=true,                 
+    numbers=left,                   
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2,
+    frame=single,               
+    rulecolor=\color{black!30},      
+    title=\lstname
+}
+
+\lstset{style=mystyle}
+\title{TPSProjekt}
+\author{Ondřej Mičulek,Jakub Schiedek}
+\date{April 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents % Na tomto místě se vygeneruje obsah
+\newpage
+\section{WANCORE}
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=1\textwidth]{WANcore.png}
+    \caption{WANcore}
+    \label{fig:muj_obrazek}
+\end{figure}
+\subsection{Adresace}
+\begin{table}[h]
+\centering
+\caption{Adresní plán pro VRF A (VLAN 10)}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Segment} & \textbf{IPv4 Subnet} & \textbf{IPv6 Subnet} & \textbf{PE IP} & \textbf{CE IP} & \textbf{VLAN} \\ \midrule
+PEWAN1 -- R1 & 172.16.100.0/31 & 2001:db8:a:100::/64 & .0, ::B & .1, ::A & 10 \\
+PEWAN2 -- R2 & 172.16.100.2/31 & 2001:db8:a:102::/64 & .2, ::B & .3, ::A & 10 \\
+VRF A (R1)    & 172.16.1.0/24   & 2001:db8:a:1::/64    & ---     & .254 (GW), ::B & 10 \\
+VRF A (R2)    & 172.16.2.0/24   & 2001:db8:a:2::/64    & ---     & .254 (GW), ::B & 10 \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|l|l|l|l|l|}
+\hline
+\textbf{Router} & \textbf{Interface} & \textbf{VRF} & \textbf{IPv4 Address} & \textbf{OSPFv3 Inst.} \\ \hline
+R1  & Loopback10 & VRF\_A & $172.16.255.1/32$ & 10 \\ \hline
+R1  & Loopback100 & VRF\_A & $172.16.100.100/32$ & 100 \\ \hline
+R1  & Loopback11 & VRF\_B & $192.168.255.1/32$ & 11 \\ \hline
+R2  & Loopback10 & VRF\_A & $172.16.255.2/32$ & 10 \\ \hline
+R2  & Loopback100 & VRF\_A & $172.16.100.101/32$ & 100 \\ \hline
+R2  & Loopback11 & VRF\_B & $192.168.255.2/32$ & 11 \\ \hline
+\end{tabular}
+\caption{Konfigurace virtuálních rozhraní pro separátní VRF na obou pobočkách}
+\end{table}
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|l|l|l|l|l|}
+\hline
+\textbf{Router} & \textbf{Interface} & \textbf{VRF} & \textbf{IPv6 Address} & \textbf{OSPFv3 Inst.} \\ \hline
+R1  & Loopback10 & VRF\_A & 2001:db8:a:1::1/128 & 10 \\ \hline
+R1  & Loopback11 & VRF\_B & 2001:db8:b:1::1/128 & 11 \\ \hline
+R2  & Loopback10 & VRF\_A & 2001:db8:a:2::1/128 & 10 \\ \hline
+R2  & Loopback11 & VRF\_B & 2001:db8:b:2::1/128 & 11 \\ \hline
+\end{tabular}
+\caption{Konfigurace virtuálních rozhraní pro separátní VRF na obou pobočkách pro IPv6}
+\end{table}
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Název VRF} & \textbf{RD (Route Distinguisher)} & \textbf{VLAN tag} \\ \hline
+VRF\_A             & 1:10                             & 10                \\ \hline
+VRF\_B             & 1:11                             & 11                \\ \hline
+VRF\_C             & 1:12                             & 12                \\ \hline
+\end{tabular}
+\caption{Přehled mapování VRF, RD a VLAN tagů}
+\label{tab:vrf_mapping}
+\end{table}
+\begin{table}[H]
+\centering
+\caption{Kompletní adresní plán pro VRF B (VLAN 11)}
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+\textbf{Segment} & \textbf{IPv4 Subnet} & \textbf{PE IPv4} & \textbf{CE IPv4} & \textbf{IPv6 Subnet} & \textbf{PE IPv6} & \textbf{CE IPv6} \\ \midrule
+PEWAN1 -- R1 & 192.168.100.0/31 & .0 & .1 & 2001:db8:b:104::/64 & ::B & ::A \\
+PEWAN2 -- R2 & 192.168.100.2/31 & .2 & .3 & 2001:db8:b:106::/64 & ::B & ::A \\
+R1 (VRF B) & 192.168.1.0/24 & --- & .254 & 2001:db8:b:1::/64 & --- & ::B \\
+R2 (VRF B) & 192.168.2.0/24 & --- & .254 & 2001:db8:b:2::/64 & --- & ::B \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[H]
+\centering
+\caption{Adresní plán Loopback rozhraní}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Zařízení} & \textbf{IPv4 Loopback0} & \textbf{IPv4 VRF{\_}B Loopback11} & \textbf{IPv6 Loopback0} \\ \midrule
+PEwan0            & 10.10.10.10/32     & nic        & 2001:db8:ffff::0/128    \\
+PEwan1            & 1.1.1.1/32         & 1.1.1.11/32     & 2001:db8:ffff::1/128    \\
+PEwan2            & 2.2.2.2/32         & 2.2.2.11/32     & 2001:db8:ffff::2/128    \\
+P-Core            & 100.100.100.100/32 & nic     & 2001:db8:ffff::100/128  \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Adresní plán propojů v MPLS}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Propoj (Linka)} & \textbf{IPv4 Subnet} & \textbf{IP na P-Core} & \textbf{IP na PEwanX} \\ \midrule
+P-Wan --- PEwan0       & 10.0.1.0/31          & 10.0.1.0              & 10.0.1.1              \\
+P-Wan --- PEwan1       & 10.0.1.2/31          & 10.0.1.2              & 10.0.1.3              \\
+P-Wan --- PEwan2       & 10.0.1.4/31          & 10.0.1.4              & 10.0.1.5              \\ \bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{VRF detaily}
+\begin{table}[H]
+\centering
+\caption{Konfigurace MPLS L3VPN parametrů (AS 1)}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{VRF Název} & \textbf{VLAN ID} & \textbf{Route Distinguisher (RD)} & \textbf{Route Target (RT)} \\ \midrule
+VRF\_A             & 10               & 1:10                              & 1:10                       \\
+VRF\_B             & 11               & 1:11                              & 1:11                       \\ \bottomrule
+\end{tabular}
+\end{table}
+\subsection{Routovaci tabulky}
+\subsection{R1}
+\begin{itemize}
+    \item \textbf{Routovaci tabulka VRF A} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+ S*    0.0.0.0/0 [1/0] via 172.16.100.7
+      77.0.0.0/32 is subnetted, 1 subnets
+O E2     77.77.77.254 [15/1] via 172.16.100.0, 5d08h, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 12 subnets, 3 masks
+C        172.16.1.0/24 is directly connected, GigabitEthernet0/1
+L        172.16.1.254/32 is directly connected, GigabitEthernet0/1
+O IA     172.16.2.0/24 
+           [15/3] via 172.16.100.0, 00:02:46, GigabitEthernet0/4.10
+C        172.16.100.0/31 is directly connected, GigabitEthernet0/4.10
+L        172.16.100.1/32 is directly connected, GigabitEthernet0/4.10
+O IA     172.16.100.2/31 [15/2] via 172.16.100.0, 5d08h, GigabitEthernet0/4.10
+B        172.16.100.6/31 is directly connected, 1w0d, GigabitEthernet0/3.100
+L        172.16.100.6/32 is directly connected, GigabitEthernet0/3.100
+C        172.16.100.100/32 is directly connected, Loopback100
+S        172.16.100.101/32 [1/0] via 172.16.100.7
+C        172.16.255.1/32 is directly connected, Loopback10
+O IA     172.16.255.2/32 [15/2] via 172.16.100.0, 5d08h, GigabitEthernet0/4.10
+    \end{lstlisting}
+ \item \textbf{Routovaci tabulka IPv6 VRF A} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+C   2001:DB8:A:1::/64 [0/0]
+     via GigabitEthernet0/1, directly connected
+L   2001:DB8:A:1::B/128 [0/0]
+     via GigabitEthernet0/1, receive
+OI  2001:DB8:A:2::/64 [15/3]
+     via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.10
+C   2001:DB8:A:3::/64 [0/0]
+     via GigabitEthernet0/0, directly connected
+L   2001:DB8:A:3::B/128 [0/0]
+     via GigabitEthernet0/0, receive
+B   2001:DB8:A:4::/64 [20/0]
+     via 2001:DB8:A:300::1%VRF_T
+C   2001:DB8:A:100::/64 [0/0]
+     via GigabitEthernet0/4.10, directly connected
+L   2001:DB8:A:100::A/128 [0/0]
+     via GigabitEthernet0/4.10, receive
+OI  2001:DB8:A:102::/64 [15/2]
+     via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.10
+B   2001:DB8:A:300::/64 [20/0]
+     via GigabitEthernet0/3.100%VRF_T, directly connected
+OE2 2001:DB8:C:77::7/128 [15/1]
+     via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.10
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+    
+ \item \textbf{Routovaci tabulka VRF B} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+      1.0.0.0/32 is subnetted, 1 subnets
+S        1.1.1.11 [1/0] via 192.168.100.0
+      2.0.0.0/32 is subnetted, 1 subnets
+B        2.2.2.11 [20/0] via 1.1.1.11, 01:15:09
+      77.0.0.0/32 is subnetted, 1 subnets
+B        77.77.77.254 [20/0] via 1.1.1.11, 01:15:19
+      192.168.1.0/24 is variably subnetted, 2 subnets, 2 masks
+C        192.168.1.0/24 is directly connected, GigabitEthernet0/2
+L        192.168.1.254/32 is directly connected, GigabitEthernet0/2
+B     192.168.2.0/24 [20/0] via 1.1.1.11, 01:15:09
+      192.168.100.0/24 is variably subnetted, 3 subnets, 2 masks
+C        192.168.100.0/31 is directly connected, GigabitEthernet0/4.11
+L        192.168.100.1/32 is directly connected, GigabitEthernet0/4.11
+B        192.168.100.2/31 [20/0] via 1.1.1.11, 01:15:09
+      192.168.255.0/32 is subnetted, 2 subnets
+C        192.168.255.1 is directly connected, Loopback11
+B        192.168.255.2 [20/0] via 1.1.1.11, 01:15:09
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka IPv6 VRF B} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+S   ::/0 [1/0]
+     via 2001:DB8:B:101::1
+C   2001:DB8:B:1::/64 [0/0]
+     via GigabitEthernet0/2, directly connected
+L   2001:DB8:B:1::B/128 [0/0]
+     via GigabitEthernet0/2, receive
+B   2001:DB8:B:2::/64 [20/0]
+     via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.11
+C   2001:DB8:B:101::/64 [0/0]
+     via GigabitEthernet0/3.11, directly connected
+L   2001:DB8:B:101::2/128 [0/0]
+     via GigabitEthernet0/3.11, receive
+B   2001:DB8:B:102::/64 [20/0]
+     via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.11
+C   2001:DB8:B:104::/64 [0/0]
+     via GigabitEthernet0/4.11, directly connected
+L   2001:DB8:B:104::A/128 [0/0]
+     via GigabitEthernet0/4.11, receive
+B   2001:DB8:B:106::/64 [20/0]
+     via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.11
+B   2001:DB8:C:77::7/128 [20/0]
+     via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.11
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+
+\end{itemize}
+\subsection{R2}
+\begin{itemize}
+    \item \textbf{Routovaci tabulka VRF A} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+S*    0.0.0.0/0 [1/0] via 172.16.100.6
+      77.0.0.0/32 is subnetted, 1 subnets
+O E2     77.77.77.254 [15/1] via 172.16.100.2, 5d11h, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 12 subnets, 3 masks
+O IA     172.16.1.0/24 
+           [15/3] via 172.16.100.2, 00:01:29, GigabitEthernet0/4.10
+C        172.16.2.0/24 is directly connected, GigabitEthernet0/1
+L        172.16.2.254/32 is directly connected, GigabitEthernet0/1
+O IA     172.16.100.0/31 [15/2] via 172.16.100.2, 5d10h, GigabitEthernet0/4.10
+C        172.16.100.2/31 is directly connected, GigabitEthernet0/4.10
+L        172.16.100.3/32 is directly connected, GigabitEthernet0/4.10
+B        172.16.100.6/31 is directly connected, 1w0d, GigabitEthernet0/3.100
+L        172.16.100.7/32 is directly connected, GigabitEthernet0/3.100
+S        172.16.100.100/32 [1/0] via 172.16.100.6
+C        172.16.100.101/32 is directly connected, Loopback100
+O IA     172.16.255.1/32 
+           [15/2] via 172.16.100.2, 00:01:29, GigabitEthernet0/4.10
+C        172.16.255.2/32 is directly connected, Loopback10
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka IPv6 VRF A} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+OI  2001:DB8:A:1::/64 [15/3]
+     via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.10
+C   2001:DB8:A:2::/64 [0/0]
+     via GigabitEthernet0/1, directly connected
+L   2001:DB8:A:2::B/128 [0/0]
+     via GigabitEthernet0/1, receive
+B   2001:DB8:A:3::/64 [20/0]
+     via 2001:DB8:A:300::2%VRF_T
+C   2001:DB8:A:4::/64 [0/0]
+     via GigabitEthernet0/0, directly connected
+L   2001:DB8:A:4::B/128 [0/0]
+     via GigabitEthernet0/0, receive
+OI  2001:DB8:A:100::/64 [15/2]
+     via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.10
+C   2001:DB8:A:102::/64 [0/0]
+     via GigabitEthernet0/4.10, directly connected
+L   2001:DB8:A:102::A/128 [0/0]
+     via GigabitEthernet0/4.10, receive
+B   2001:DB8:A:300::/64 [20/0]
+     via GigabitEthernet0/3.100%VRF_T, directly connected
+OE2 2001:DB8:C:77::7/128 [15/1]
+     via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.10
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+    
+ \item \textbf{Routovaci tabulka VRF B} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+      1.0.0.0/32 is subnetted, 1 subnets
+B        1.1.1.11 [20/0] via 2.2.2.11, 01:19:53
+      2.0.0.0/32 is subnetted, 1 subnets
+S        2.2.2.11 [1/0] via 192.168.100.2
+      77.0.0.0/32 is subnetted, 1 subnets
+B        77.77.77.254 [20/0] via 2.2.2.11, 01:19:53
+B     192.168.1.0/24 [20/0] via 2.2.2.11, 01:19:53
+      192.168.2.0/24 is variably subnetted, 2 subnets, 2 masks
+C        192.168.2.0/24 is directly connected, GigabitEthernet0/2
+L        192.168.2.254/32 is directly connected, GigabitEthernet0/2
+      192.168.100.0/24 is variably subnetted, 3 subnets, 2 masks
+B        192.168.100.0/31 [20/0] via 2.2.2.11, 01:19:53
+C        192.168.100.2/31 is directly connected, GigabitEthernet0/4.11
+L        192.168.100.3/32 is directly connected, GigabitEthernet0/4.11
+      192.168.255.0/32 is subnetted, 2 subnets
+B        192.168.255.1 [20/0] via 2.2.2.11, 01:19:53
+C        192.168.255.2 is directly connected, Loopback11
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka IPv6 VRF B} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+S   ::/0 [1/0]
+     via 2001:DB8:B:102::1
+B   2001:DB8:B:1::/64 [20/0]
+     via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.11
+C   2001:DB8:B:2::/64 [0/0]
+     via GigabitEthernet0/2, directly connected
+L   2001:DB8:B:2::B/128 [0/0]
+     via GigabitEthernet0/2, receive
+B   2001:DB8:B:101::/64 [20/0]
+     via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.11
+C   2001:DB8:B:102::/64 [0/0]
+     via GigabitEthernet0/3.11, directly connected
+L   2001:DB8:B:102::2/128 [0/0]
+     via GigabitEthernet0/3.11, receive
+B   2001:DB8:B:104::/64 [20/0]
+     via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.11
+C   2001:DB8:B:106::/64 [0/0]
+     via GigabitEthernet0/4.11, directly connected
+L   2001:DB8:B:106::A/128 [0/0]
+     via GigabitEthernet0/4.11, receive
+B   2001:DB8:C:77::7/128 [20/0]
+     via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.11
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+
+    
+\end{itemize}
+
+\subsection{PeWan1}
+\begin{itemize}
+    \item \textbf{Routovaci tabulka VRF A} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+      77.0.0.0/32 is subnetted, 1 subnets
+B        77.77.77.254 [200/0] via 10.10.10.10, 5d20h
+      172.16.0.0/16 is variably subnetted, 7 subnets, 3 masks
+O        172.16.1.0/24 
+           [110/2] via 172.16.100.1, 00:02:05, GigabitEthernet0/1.10
+B        172.16.2.0/24 [200/2] via 2.2.2.2, 00:01:55
+C        172.16.100.0/31 is directly connected, GigabitEthernet0/1.10
+L        172.16.100.0/32 is directly connected, GigabitEthernet0/1.10
+B        172.16.100.2/31 [200/0] via 2.2.2.2, 5d20h
+O        172.16.255.1/32 
+           [110/1] via 172.16.100.1, 00:02:05, GigabitEthernet0/1.10
+B        172.16.255.2/32 [200/1] via 2.2.2.2, 00:01:55
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka IPv6 VRF A} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+O   2001:DB8:A:1::/64 [110/2]
+     via FE80::5054:FF:FE12:516, GigabitEthernet0/1.10
+B   2001:DB8:A:2::/64 [200/2]
+     via 2.2.2.2%default, indirectly connected
+C   2001:DB8:A:100::/64 [0/0]
+     via GigabitEthernet0/1.10, directly connected
+L   2001:DB8:A:100::B/128 [0/0]
+     via GigabitEthernet0/1.10, receive
+B   2001:DB8:A:102::/64 [200/0]
+     via 2.2.2.2%default, indirectly connected
+B   2001:DB8:C:77::7/128 [200/0]
+     via 10.10.10.10%default, indirectly connected
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+      \item \textbf{Routovaci tabulka VRF B} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+           1.0.0.0/32 is subnetted, 1 subnets
+C        1.1.1.11 is directly connected, Loopback11
+      2.0.0.0/32 is subnetted, 1 subnets
+B        2.2.2.11 [200/0] via 2.2.2.2, 00:12:20
+      77.0.0.0/32 is subnetted, 1 subnets
+B        77.77.77.254 [200/0] via 10.10.10.10, 5d20h
+B     192.168.1.0/24 [20/0] via 192.168.255.1, 00:12:30
+B     192.168.2.0/24 [200/0] via 2.2.2.2, 00:12:20
+      192.168.100.0/24 is variably subnetted, 3 subnets, 2 masks
+C        192.168.100.0/31 is directly connected, GigabitEthernet0/1.11
+L        192.168.100.0/32 is directly connected, GigabitEthernet0/1.11
+B        192.168.100.2/31 [200/0] via 2.2.2.2, 00:12:20
+      192.168.255.0/32 is subnetted, 2 subnets
+S        192.168.255.1 [1/0] via 192.168.100.1
+B        192.168.255.2 [200/0] via 2.2.2.2, 00:12:20
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka IPv6 VRF B} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+B   2001:DB8:B:1::/64 [20/0]
+     via FE80::5054:FF:FE12:516, GigabitEthernet0/1.11
+B   2001:DB8:B:2::/64 [200/0]
+     via 2.2.2.2%default, indirectly connected
+B   2001:DB8:B:101::/64 [20/0]
+     via FE80::5054:FF:FE12:516, GigabitEthernet0/1.11
+B   2001:DB8:B:102::/64 [200/0]
+     via 2.2.2.2%default, indirectly connected
+C   2001:DB8:B:104::/64 [0/0]
+     via GigabitEthernet0/1.11, directly connected
+L   2001:DB8:B:104::B/128 [0/0]
+     via GigabitEthernet0/1.11, receive
+B   2001:DB8:B:106::/64 [200/0]
+     via 2.2.2.2%default, indirectly connected
+B   2001:DB8:C:77::7/128 [200/0]
+     via 10.10.10.10%default, indirectly connected
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+\end{itemize}
+
+\subsection{PeWan2}
+\begin{itemize}
+    \item \textbf{Routovaci tabulka VRF A} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+      77.0.0.0/32 is subnetted, 1 subnets
+B        77.77.77.254 [200/0] via 10.10.10.10, 5d21h
+      172.16.0.0/16 is variably subnetted, 7 subnets, 3 masks
+B        172.16.1.0/24 [200/2] via 1.1.1.1, 00:07:08
+O        172.16.2.0/24 
+           [110/2] via 172.16.100.3, 00:06:58, GigabitEthernet0/1.10
+B        172.16.100.0/31 [200/0] via 1.1.1.1, 5d20h
+C        172.16.100.2/31 is directly connected, GigabitEthernet0/1.10
+L        172.16.100.2/32 is directly connected, GigabitEthernet0/1.10
+B        172.16.255.1/32 [200/1] via 1.1.1.1, 00:07:08
+O        172.16.255.2/32 
+           [110/1] via 172.16.100.3, 00:06:58, GigabitEthernet0/1.10
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka IPv6 VRF A} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+B   2001:DB8:A:1::/64 [200/2]
+     via 1.1.1.1%default, indirectly connected
+O   2001:DB8:A:2::/64 [110/2]
+     via FE80::5054:FF:FE01:9611, GigabitEthernet0/1.10
+B   2001:DB8:A:100::/64 [200/0]
+     via 1.1.1.1%default, indirectly connected
+C   2001:DB8:A:102::/64 [0/0]
+     via GigabitEthernet0/1.10, directly connected
+L   2001:DB8:A:102::B/128 [0/0]
+     via GigabitEthernet0/1.10, receive
+B   2001:DB8:C:77::7/128 [200/0]
+     via 10.10.10.10%default, indirectly connected
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka VRF B} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+      1.0.0.0/32 is subnetted, 1 subnets
+B        1.1.1.11 [200/0] via 1.1.1.1, 00:09:27
+      2.0.0.0/32 is subnetted, 1 subnets
+C        2.2.2.11 is directly connected, Loopback11
+      77.0.0.0/32 is subnetted, 1 subnets
+B        77.77.77.254 [200/0] via 10.10.10.10, 5d21h
+B     192.168.1.0/24 [200/0] via 1.1.1.1, 00:09:27
+B     192.168.2.0/24 [20/0] via 192.168.255.2, 00:09:17
+      192.168.100.0/24 is variably subnetted, 3 subnets, 2 masks
+B        192.168.100.0/31 [200/0] via 1.1.1.1, 00:09:27
+C        192.168.100.2/31 is directly connected, GigabitEthernet0/1.11
+L        192.168.100.2/32 is directly connected, GigabitEthernet0/1.11
+      192.168.255.0/32 is subnetted, 2 subnets
+B        192.168.255.1 [200/0] via 1.1.1.1, 00:09:27
+S        192.168.255.2 [1/0] via 192.168.100.3
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka IPv6 VRF B} \\
+     \begin{lstlisting}[language=bash, caption={Routovaci tabulka}]
+B   2001:DB8:B:1::/64 [200/0]
+     via 1.1.1.1%default, indirectly connected
+B   2001:DB8:B:2::/64 [20/0]
+     via FE80::5054:FF:FE01:9611, GigabitEthernet0/1.11
+B   2001:DB8:B:101::/64 [200/0]
+     via 1.1.1.1%default, indirectly connected
+B   2001:DB8:B:102::/64 [20/0]
+     via FE80::5054:FF:FE01:9611, GigabitEthernet0/1.11
+B   2001:DB8:B:104::/64 [200/0]
+     via 1.1.1.1%default, indirectly connected
+C   2001:DB8:B:106::/64 [0/0]
+     via GigabitEthernet0/1.11, directly connected
+L   2001:DB8:B:106::B/128 [0/0]
+     via GigabitEthernet0/1.11, receive
+B   2001:DB8:C:77::7/128 [200/0]
+     via 10.10.10.10%default, indirectly connected
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+\end{itemize}
+
+\subsection{Test primarni a sekundarni konektivity}
+\subsection{R1}
+\begin{itemize}
+    \item \textbf{Sekundarni konektivita traceroute VRF A} \\
+     \begin{lstlisting}[language=bash, caption={konektivita}]
+R1(config)#do ping vrf VRF_A 172.16.2.1 
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 172.16.2.1, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 14/25/36 ms
+R1(config)#do traceroute vrf VRF_A 172.16.2.1
+Type escape sequence to abort.
+Tracing the route to 172.16.2.1
+VRF info: (vrf in name/id, vrf out name/id)
+  1 172.16.100.7 30 msec 30 msec 49 msec
+  2 172.16.2.1 17 msec 18 msec 17 msec
+    \end{lstlisting}
+    \item \textbf{Primarni konektivita traceroute VRF A} \\
+     \begin{lstlisting}[language=bash, caption={konektivita}]
+R1(config)#do ping vrf VRF_A 172.16.2.1      
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 172.16.2.1, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 24/26/29 ms
+R1(config)#do traceroute vrf VRF_A 172.16.2.1
+Type escape sequence to abort.
+Tracing the route to 172.16.2.1
+VRF info: (vrf in name/id, vrf out name/id)
+  1 172.16.100.0 12 msec 23 msec 7 msec
+  2 10.0.1.2 [MPLS: Labels 18/28 Exp 0] 9 msec 16 msec 8 msec
+  3 172.16.100.2 [MPLS: Label 28 Exp 0] 17 msec 18 msec 15 msec
+  4 172.16.100.3 26 msec 35 msec 26 msec
+  5 172.16.2.1 27 msec 9 msec 26 msec
+    \end{lstlisting}
+     \item \textbf{Primarni konektivita traceroute VRF A IPv6} \\
+     \begin{lstlisting}[language=bash, caption={konektivita}]
+R1(config)#do traceroute vrf VRF_A 2001:db8:a:2::A
+Type escape sequence to abort.
+Tracing the route to 2001:DB8:A:2::A
+
+  1 2001:DB8:A:100::B 45 msec 50 msec 27 msec
+  2 ::FFFF:10.0.1.2 [MPLS: Labels 18/31 Exp 0] 49 msec 20 msec 35 msec
+  3 2001:DB8:A:102::B [MPLS: Label 31 Exp 0] 53 msec 16 msec 26 msec
+  4 2001:DB8:A:102::A 18 msec 26 msec 9 msec
+  5 2001:DB8:A:2::A 28 msec 32 msec 12 msec
+
+  R1(config)#do ping vrf VRF_A 2001:db8:a:2::A
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 2001:DB8:A:2::A, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 4/19/26 ms
+    \end{lstlisting}
+     \item \textbf{Zalozni konektivita traceroute VRF A IPv6} \\
+     \begin{lstlisting}[language=bash, caption={konektivita}]
+traceroute to 2001:db8:a:4::1 (2001:db8:a:4::1), 30 hops max, 72 byte packets
+ 1  2001:db8:a:3::b (2001:db8:a:3::b)  15.386 ms  18.005 ms  48.754 ms
+ 2  2001:db8:a:300::1 (2001:db8:a:300::1)  54.076 ms  46.323 ms  34.542 ms
+ 3  2001:db8:a:4::1 (2001:db8:a:4::1)  49.728 ms  70.976 ms  117.912 ms
+    \end{lstlisting}
+\end{itemize}
+
+
+
+\subsection{MPLS Konfigurace}
+\subsubsection{PeWan1}
+\begin{itemize}
+    \item \textbf{Test MPLS konektivity} \\
+     \begin{lstlisting}[language=bash, caption={Test MPLS konektivity}]
+        PEwan1(config)#do ping 2.2.2.2
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 2.2.2.2, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 8/13/20 ms
+PEwan1(config)#do ping 10.10.10.10
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 10.10.10.10, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 2/9/16 ms
+PEwan1(config)#do ping 100.100.100.100
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 100.100.100.100, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 7/14/25 ms
+    \end{lstlisting}
+    \item \textbf{LDP Neighbours} \\
+
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+        Peer LDP Ident: 10.0.1.2:0; Local LDP Ident 1.1.1.1:0
+        TCP connection: 10.0.1.2.50119 - 1.1.1.1.646
+        State: Oper; Msgs sent/rcvd: 17/17; Downstream
+        Up time: 00:05:45
+        LDP discovery sources:
+          GigabitEthernet0/2, Src IP addr: 10.0.1.2
+        Addresses bound to peer LDP Ident:
+          10.0.1.2        100.100.100.100 10.0.1.0        10.0.1.4    
+    \end{lstlisting}
+      \item \textbf{LDP bindindings} \\
+
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+       PEwan1#sh mpls ldp bind
+  lib entry: 1.1.1.1/32, rev 2
+        local binding:  label: imp-null
+        remote binding: lsr: 10.0.1.2:0, label: 16
+  lib entry: 2.2.2.2/32, rev 14
+        local binding:  label: 20
+        remote binding: lsr: 10.0.1.2:0, label: 18
+  lib entry: 10.0.1.0/31, rev 8
+        local binding:  label: 17
+        remote binding: lsr: 10.0.1.2:0, label: imp-null
+  lib entry: 10.0.1.2/31, rev 4
+        local binding:  label: imp-null
+        remote binding: lsr: 10.0.1.2:0, label: imp-null
+  lib entry: 10.0.1.4/31, rev 10
+        local binding:  label: 18
+        remote binding: lsr: 10.0.1.2:0, label: imp-null
+  lib entry: 10.10.10.10/32, rev 12
+        local binding:  label: 19
+        remote binding: lsr: 10.0.1.2:0, label: 17
+  lib entry: 100.100.100.100/32, rev 6
+        local binding:  label: 16
+        remote binding: lsr: 10.0.1.2:0, label: imp-null  
+    \end{lstlisting}
+
+     \item \textbf{Ukazka LFIB} \\
+
+    \begin{lstlisting}[language=bash, caption={LFIB}]
+       PEwan1#sh mpls forwarding-table
+Local      Outgoing   Prefix           Bytes Label   Outgoing   Next Hop    
+Label      Label      or Tunnel Id     Switched      interface              
+16         Pop Label  100.100.100.100/32   \
+                                       0             Gi0/2      10.0.1.2    
+17         Pop Label  10.0.1.0/31      0             Gi0/2      10.0.1.2    
+18         Pop Label  10.0.1.4/31      0             Gi0/2      10.0.1.2    
+19         17         10.10.10.10/32   0             Gi0/2      10.0.1.2    
+20         18         2.2.2.2/32       0             Gi0/2      10.0.1.2    
+22         No Label   172.16.255.1/32[V]   \
+                                       0             Gi0/1.10   172.16.100.1
+25         No Label   172.16.100.0/31[V]   \
+                                       2014          aggregate/VRF_A 
+30         No Label   192.168.1.0/24[V]   \
+                                       4006          Gi0/1.11   192.168.100.1
+31         Pop Label  1.1.1.11/32[V]   0             aggregate/VRF_B 
+32         No Label   172.16.1.0/24[V] 7452          Gi0/1.10   172.16.100.1
+35         No Label   192.168.100.0/31[V]   \
+                                       1866          aggregate/VRF_B 
+36         No Label   192.168.255.1/32[V]   \
+                                       0             Gi0/1.11   192.168.100.1
+38         No Label   2001:DB8:B:1::/64[V]   \
+                                       0             Gi0/1.11   FE80::5054:FF:FE12:516
+39         No Label   2001:DB8:B:101::/64[V]   \
+                                       0             Gi0/1.11   FE80::5054:FF:FE12:516
+40         No Label   2001:DB8:B:104::/64[V]   \
+                                       590           aggregate/VRF_B 
+41         No Label   2001:DB8:A:1::/64[V]   \
+                                       0             Gi0/1.10   FE80::5054:FF:FE12:516
+42         No Label   2001:DB8:A:100::/64[V]   \
+                                       590           aggregate/VRF_A  
+    \end{lstlisting}
+ \item \textbf{MPLS rozhrani} \\
+
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+       PEwan1#sh mpls interfaces
+Interface              IP            Tunnel   BGP Static Operational
+GigabitEthernet0/2     Yes (ldp)     No       No  No     Yes      
+    \end{lstlisting}
+    
+\end{itemize}
+
+\subsubsection{PWan}
+\begin{itemize}   
+    \item \textbf{LDP Neighbours} \\
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+           Peer LDP Ident: 1.1.1.1:0; Local LDP Ident 10.0.1.2:0
+        TCP connection: 1.1.1.1.646 - 10.0.1.2.50119
+        State: Oper; Msgs sent/rcvd: 955/952; Downstream
+        Up time: 13:46:01
+        LDP discovery sources:
+          GigabitEthernet0/2, Src IP addr: 10.0.1.3
+        Addresses bound to peer LDP Ident:
+          1.1.1.1         10.0.1.3        
+    Peer LDP Ident: 10.10.10.10:0; Local LDP Ident 10.0.1.2:0
+        TCP connection: 10.10.10.10.45202 - 10.0.1.2.646
+        State: Oper; Msgs sent/rcvd: 951/957; Downstream
+        Up time: 13:43:21
+        LDP discovery sources:
+          GigabitEthernet0/1, Src IP addr: 10.0.1.1
+        Addresses bound to peer LDP Ident:
+          10.0.1.1        10.10.10.10     
+    Peer LDP Ident: 10.0.1.5:0; Local LDP Ident 10.0.1.2:0
+        TCP connection: 10.0.1.5.60656 - 10.0.1.2.646
+        State: Oper; Msgs sent/rcvd: 948/945; Downstream
+        Up time: 13:42:11
+        LDP discovery sources:
+          GigabitEthernet0/3, Src IP addr: 10.0.1.5
+        Addresses bound to peer LDP Ident:
+          10.0.1.5        2.2.2.2    
+    \end{lstlisting}
+
+     \item \textbf{LDP Bindings} \\
+
+    \begin{lstlisting}[language=bash, caption={LDB bindings}]
+PWan#sh mpls ldp  bindings 
+  lib entry: 1.1.1.1/32, rev 6
+        local binding:  label: 16
+        remote binding: lsr: 1.1.1.1:0, label: imp-null
+        remote binding: lsr: 10.10.10.10:0, label: 16
+        remote binding: lsr: 10.0.1.5:0, label: 18
+  lib entry: 2.2.2.2/32, rev 14
+        local binding:  label: 18
+        remote binding: lsr: 10.10.10.10:0, label: 20
+        remote binding: lsr: 10.0.1.5:0, label: imp-null
+        remote binding: lsr: 1.1.1.1:0, label: 20
+  lib entry: 10.0.1.0/31, rev 8
+        local binding:  label: imp-null
+        remote binding: lsr: 1.1.1.1:0, label: 17
+        remote binding: lsr: 10.10.10.10:0, label: imp-null
+        remote binding: lsr: 10.0.1.5:0, label: 20
+  lib entry: 10.0.1.2/31, rev 2
+        local binding:  label: imp-null
+        remote binding: lsr: 1.1.1.1:0, label: imp-null
+        remote binding: lsr: 10.10.10.10:0, label: 17
+        remote binding: lsr: 10.0.1.5:0, label: 19
+  lib entry: 10.0.1.4/31, rev 10
+        local binding:  label: imp-null
+        remote binding: lsr: 1.1.1.1:0, label: 18
+        remote binding: lsr: 10.10.10.10:0, label: 18
+        remote binding: lsr: 10.0.1.5:0, label: imp-null
+  lib entry: 10.10.10.10/32, rev 12
+        local binding:  label: 17
+        remote binding: lsr: 10.10.10.10:0, label: imp-null
+        remote binding: lsr: 1.1.1.1:0, label: 19
+        remote binding: lsr: 10.0.1.5:0, label: 17
+  lib entry: 100.100.100.100/32, rev 4
+        local binding:  label: imp-null
+        remote binding: lsr: 1.1.1.1:0, label: 16
+        remote binding: lsr: 10.10.10.10:0, label: 19
+        remote binding: lsr: 10.0.1.5:0, label: 16
+    \end{lstlisting}
+
+
+     \item \textbf{LFIB} \\
+
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+        PWan#sh mpls forwarding-table 
+Local      Outgoing   Prefix           Bytes Label   Outgoing   Next Hop    
+Label      Label      or Tunnel Id     Switched      interface              
+16         Pop Label  1.1.1.1/32       687797        Gi0/2      10.0.1.3    
+17         Pop Label  10.10.10.10/32   679957        Gi0/1      10.0.1.1    
+18         Pop Label  2.2.2.2/32       684398        Gi0/3      10.0.1.5    
+    \end{lstlisting}
+
+    
+\end{itemize}
+
+\subsubsection{PeWan2}
+\begin{itemize}   
+    \item \textbf{LDP Neighbours} \\
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+            Peer LDP Ident: 10.0.1.2:0; Local LDP Ident 10.0.1.5:0
+        TCP connection: 10.0.1.2.646 - 10.0.1.5.60656
+        State: Oper; Msgs sent/rcvd: 950/953; Downstream
+        Up time: 13:41:18
+        LDP discovery sources:
+          GigabitEthernet0/2, Src IP addr: 10.0.1.4
+        Addresses bound to peer LDP Ident:
+          10.0.1.2        100.100.100.100 10.0.1.0        10.0.1.4       
+    \end{lstlisting}
+    
+\end{itemize}
+
+\subsubsection{PeWan0}
+\begin{itemize}   
+    \item \textbf{LDP Neighbours} \\
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+         Peer LDP Ident: 10.0.1.2:0; Local LDP Ident 10.10.10.10:0
+        TCP connection: 10.0.1.2.646 - 10.10.10.10.45202
+        State: Oper; Msgs sent/rcvd: 964/958; Downstream
+        Up time: 13:56:30
+        LDP discovery sources:
+          GigabitEthernet0/1, Src IP addr: 10.0.1.0
+        Addresses bound to peer LDP Ident:
+          10.0.1.2        100.100.100.100 10.0.1.0        10.0.1.4         
+    \end{lstlisting}
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+    sPEwan0>sh mpls forwarding-table 
+    Local      Outgoing   Prefix           Bytes Label   Outgoing   Next Hop    
+    Label      Label      or Tunnel Id     Switched      interface              
+    16         16         1.1.1.1/32       0             Gi0/1      10.0.1.0    
+    17         Pop Label  10.0.1.2/31      0             Gi0/1      10.0.1.0    
+    18         Pop Label  10.0.1.4/31      0             Gi0/1      10.0.1.0    
+    19         Pop Label  100.100.100.100/32   \
+                                           0             Gi0/1      10.0.1.0    
+    20         18         2.2.2.2/32       0             Gi0/1      10.0.1.0    
+    21         Pop Label  77.77.77.254/32[V]   \
+                                           3716          aggregate/VRF_C 
+    22         Pop Label  2001:DB8:C:77::7/128[V]   \
+                                           1500          aggregate/VRF_C        
+    \end{lstlisting}
+     \item \textbf{LDP BINDINGS} \\
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+        PEwan0>show mpls ldp bindings 
+  lib entry: 1.1.1.1/32, rev 2
+        local binding:  label: 16
+        remote binding: lsr: 10.0.1.2:0, label: 16
+  lib entry: 2.2.2.2/32, rev 14
+        local binding:  label: 20
+        remote binding: lsr: 10.0.1.2:0, label: 18
+  lib entry: 10.0.1.0/31, rev 4
+        local binding:  label: imp-null
+        remote binding: lsr: 10.0.1.2:0, label: imp-null
+  lib entry: 10.0.1.2/31, rev 6
+        local binding:  label: 17
+        remote binding: lsr: 10.0.1.2:0, label: imp-null
+  lib entry: 10.0.1.4/31, rev 8
+        local binding:  label: 18
+        remote binding: lsr: 10.0.1.2:0, label: imp-null
+  lib entry: 10.10.10.10/32, rev 10
+        local binding:  label: imp-null
+        remote binding: lsr: 10.0.1.2:0, label: 17
+  lib entry: 100.100.100.100/32, rev 12
+        local binding:  label: 19
+        remote binding: lsr: 10.0.1.2:0, label: imp-null
+    \end{lstlisting}
+\end{itemize}
+ 
+
+
+
+\subsection{Routing PE-CE}
+\subsection{VRF A}
+\begin{itemize}
+     \item \textbf{OSPF neighborship R1 - Pewan1} \\
+
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+ PEwan1#show ospf 10 vrf VRF_A neighbor 
+
+          OSPFv3 10 address-family ipv4 vrf VRF_A (router-id 1.1.1.1)
+
+Neighbor ID     Pri   State           Dead Time   Interface ID    Interface
+172.16.255.1      1   FULL/DR         00:00:37    12              GigabitEthernet0/1.10
+
+          OSPFv3 10 address-family ipv6 vrf VRF_A (router-id 1.1.1.1)
+
+Neighbor ID     Pri   State           Dead Time   Interface ID    Interface
+172.16.255.1      1   FULL/DR         00:00:31    12              GigabitEthernet0/1.10
+    \end{lstlisting}
+
+ \item \textbf{Pewan1 OSPF routy} \\
+
+    \begin{lstlisting}[language=bash, caption={OSPF routy }]
+              172.16.0.0/16 is variably subnetted, 7 subnets, 3 masks
+O        172.16.1.0/24 [110/2] via 172.16.100.1, 5d03h, GigabitEthernet0/1.10
+O        172.16.255.1/32 
+           [110/1] via 172.16.100.1, 5d03h, GigabitEthernet0/1.10  
+    \end{lstlisting}
+ \item \textbf{R1 routing tabulka} \\
+
+    \begin{lstlisting}[language=bash, caption={R1 routing tabulka }]
+S*    0.0.0.0/0 [1/0] via 172.16.100.7
+      77.0.0.0/32 is subnetted, 1 subnets
+O E2     77.77.77.254 [15/1] via 172.16.100.0, 5d08h, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 12 subnets, 3 masks
+C        172.16.1.0/24 is directly connected, GigabitEthernet0/1
+L        172.16.1.254/32 is directly connected, GigabitEthernet0/1
+O IA     172.16.2.0/24 
+           [15/3] via 172.16.100.0, 00:02:46, GigabitEthernet0/4.10
+C        172.16.100.0/31 is directly connected, GigabitEthernet0/4.10
+L        172.16.100.1/32 is directly connected, GigabitEthernet0/4.10
+O IA     172.16.100.2/31 [15/2] via 172.16.100.0, 5d08h, GigabitEthernet0/4.10
+B        172.16.100.6/31 is directly connected, 1w0d, GigabitEthernet0/3.100
+L        172.16.100.6/32 is directly connected, GigabitEthernet0/3.100
+C        172.16.100.100/32 is directly connected, Loopback100
+S        172.16.100.101/32 [1/0] via 172.16.100.7
+C        172.16.255.1/32 is directly connected, Loopback10
+O IA     172.16.255.2/32 [15/2] via 172.16.100.0, 5d08h, GigabitEthernet0/4.10
+    \end{lstlisting}
+
+
+    
+\end{itemize}
+\subsection{VRF C}
+\begin{itemize}
+     \item \textbf{OSPF neighborship R1 - Pewan1} \\
+
+    \begin{lstlisting}[language=bash, caption={LDB Neighbours}]
+    PEwan0>sh ip route ospf
+    Gateway of last resort is not set
+    
+          1.0.0.0/32 is subnetted, 1 subnets
+    O        1.1.1.1 [110/3] via 10.0.1.0, 3w6d, GigabitEthernet0/1
+          2.0.0.0/32 is subnetted, 1 subnets
+    O        2.2.2.2 [110/3] via 10.0.1.0, 3w6d, GigabitEthernet0/1
+          10.0.0.0/8 is variably subnetted, 5 subnets, 2 masks
+    O        10.0.1.2/31 [110/2] via 10.0.1.0, 3w6d, GigabitEthernet0/1
+    O        10.0.1.4/31 [110/2] via 10.0.1.0, 3w6d, GigabitEthernet0/1
+          100.0.0.0/32 is subnetted, 1 subnets
+    O        100.100.100.100 [110/2] via 10.0.1.0, 3w6d, GigabitEthernet0/1
+    \end{lstlisting}
+
+ \item \textbf{Pewan0 BGP routy} \\
+
+    \begin{lstlisting}[language=bash, caption={OSPF routy }]
+        Gateway of last resort is not set
+
+      1.0.0.0/32 is subnetted, 1 subnets
+B        1.1.1.11 [200/0] via 1.1.1.1, 3d08h
+      2.0.0.0/32 is subnetted, 1 subnets
+B        2.2.2.11 [200/0] via 2.2.2.2, 3d09h
+      172.16.0.0/16 is variably subnetted, 6 subnets, 3 masks
+B        172.16.1.0/24 [200/2] via 1.1.1.1, 3d08h
+B        172.16.2.0/24 [200/2] via 2.2.2.2, 3d09h
+B        172.16.100.0/31 [200/0] via 1.1.1.1, 3d08h
+B        172.16.100.2/31 [200/0] via 2.2.2.2, 3d09h
+B        172.16.255.1/32 [200/1] via 1.1.1.1, 3d08h
+B        172.16.255.2/32 [200/1] via 2.2.2.2, 3d09h
+B     192.168.1.0/24 [200/0] via 1.1.1.1, 3d08h
+B     192.168.2.0/24 [200/0] via 2.2.2.2, 3d09h
+      192.168.100.0/31 is subnetted, 2 subnets
+B        192.168.100.0 [200/0] via 1.1.1.1, 3d08h
+B        192.168.100.2 [200/0] via 2.2.2.2, 3d09h
+      192.168.255.0/32 is subnetted, 2 subnets
+B        192.168.255.1 [200/0] via 1.1.1.1, 3d08h
+B        192.168.255.2 [200/0] via 2.2.2.2, 3d09h 
+    \end{lstlisting}
+
+
+    
+\end{itemize}
+
+\subsection{BGP Konfigurace}
+\subsubsection{PeWan1}
+\begin{itemize}
+    \item \textbf{Sousedstvi s RR(PWan) a R1 v ramci BGP EBGP session ve VRF B} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+100.100.100.100 4            1    2073    2040       25    0    0 1d06h           8
+192.168.255.1   4           11    2041    2035       25    0    0 1d06h           4
+    \end{lstlisting}
+     \item \textbf{Prijate routy v ramci VRF B EBGP session s R1} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:11 (default for vrf VRF_B)
+ >   1.1.1.11/32      192.168.255.1            0             0 11 ?
+ *>   192.168.1.0      192.168.255.1            0             0 11 ?
+ >   192.168.100.0/31 192.168.255.1            0             0 11 ?
+ >   192.168.255.1/32 192.168.255.1            0             0 11 ?
+
+    \end{lstlisting}
+    \item \textbf{Prijate VRF routy} \\
+    \begin{lstlisting}[language=bash, caption={VRF konektivita}]
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:10 (default for vrf VRF_A)
+ *>i  77.77.77.254/32  10.10.10.10              0    100      0 ?
+ *>   172.16.1.0/24    172.16.100.1             2         32768 ?
+ *>i  172.16.2.0/24    2.2.2.2                  2    100      0 ?
+ *>   172.16.100.0/31  0.0.0.0                  0         32768 ?
+ *>i  172.16.100.2/31  2.2.2.2                  0    100      0 ?
+ *>   172.16.255.1/32  172.16.100.1             1         32768 ?
+ *>i  172.16.255.2/32  2.2.2.2                  1    100      0 ?
+Route Distinguisher: 1:11 (default for vrf VRF_B)
+ r>   1.1.1.11/32      192.168.255.1            0             0 11 ?
+ *>i  2.2.2.11/32      2.2.2.2                  0    100      0 22 ?
+ *>i  77.77.77.254/32  10.10.10.10              0    100      0 ?
+ *>   192.168.1.0      192.168.255.1            0             0 11 ?
+ *>i  192.168.2.0      2.2.2.2                  0    100      0 22 ?
+ r>   192.168.100.0/31 192.168.255.1            0             0 11 ?
+ *>i  192.168.100.2/31 2.2.2.2                  0    100      0 22 ?
+ r>   192.168.255.1/32 192.168.255.1            0             0 11 ?
+ *>i  192.168.255.2/32 2.2.2.2                  0    100      0 22 ?
+Route Distinguisher: 1:12
+ *>i  77.77.77.254/32  10.10.10.10              0    100      0 ?
+    \end{lstlisting}
+    \item \textbf{Test konektivity VRF B pres MPLS core na z R1 na R2} \\
+    \begin{lstlisting}[language=bash, caption={Ping default gateway VRF B R2}]
+R1#ping vrf VRF_B 192.168.2.254
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 192.168.2.254, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 10/25/33 ms
+    \end{lstlisting}
+     \item \textbf{Test konektivity VRF A pres MPLS core z R1 na R2} \\
+    \begin{lstlisting}[language=bash, caption={Ping default gateway VRF A R2}]
+R1#ping vrf VRF_A 172.16.1.254 
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 172.16.1.254, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/3/6 ms
+    \end{lstlisting}
+\end{itemize}
+
+\subsubsection{PeWan2}
+\begin{itemize}
+    \item \textbf{Sousedstvi s RR a R2 v ramci EBGP session ve VRF B} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+100.100.100.100 4            1   15572   15386      139    0    0 1w2d            8
+192.168.255.2   4           22   15391   15341      139    0    0 1w2d            4
+    \end{lstlisting}
+
+    \item \textbf{Prijate routy od R2 v ramci EBGP session ve VRF B} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:11 (default for vrf VRF_B)
+ >   2.2.2.11/32      192.168.255.2            0             0 22 ?
+ *>   192.168.2.0      192.168.255.2            0             0 22 ?
+ >   192.168.100.2/31 192.168.255.2            0             0 22 ?
+ >   192.168.255.2/32 192.168.255.2            0             0 22 ?
+    \end{lstlisting}
+    
+    \item \textbf{Prijate VRF routy} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:10 (default for vrf VRF_A)
+ *>i  77.77.77.254/32  10.10.10.10              0    100      0 ?
+ *>i  172.16.1.0/24    1.1.1.1                  2    100      0 ?
+ *>   172.16.2.0/24    172.16.100.3             2         32768 ?
+ *>i  172.16.100.0/31  1.1.1.1                  0    100      0 ?
+ *>   172.16.100.2/31  0.0.0.0                  0         32768 ?
+ *>i  172.16.255.1/32  1.1.1.1                  1    100      0 ?
+ *>   172.16.255.2/32  172.16.100.3             1         32768 ?
+Route Distinguisher: 1:11 (default for vrf VRF_B)
+ *>i  1.1.1.11/32      1.1.1.1                  0    100      0 11 ?
+ r>   2.2.2.11/32      192.168.255.2            0             0 22 ?
+ *>i  77.77.77.254/32  10.10.10.10              0    100      0 ?
+ *>i  192.168.1.0      1.1.1.1                  0    100      0 11 ?
+ *>   192.168.2.0      192.168.255.2            0             0 22 ?
+ *>i  192.168.100.0/31 1.1.1.1                  0    100      0 11 ?
+ r>   192.168.100.2/31 192.168.255.2            0             0 22 ?
+ *>i  192.168.255.1/32 1.1.1.1                  0    100      0 11 ?
+ r>   192.168.255.2/32 192.168.255.2            0             0 22 ?
+Route Distinguisher: 1:12
+ *>i  77.77.77.254/32  10.10.10.10              0    100      0 ?
+    \end{lstlisting}
+
+\item \textbf{VRF\_A Overeni traceroute R1 -\> R2 srv subnet} \\
+      \begin{lstlisting}[language=bash, caption={Overeni traceroute}]
+R1(config)#do traceroute vrf VRF_A 172.16.2.254  
+Type escape sequence to abort.
+Tracing the route to 172.16.2.254
+VRF info: (vrf in name/id, vrf out name/id)
+  1 172.16.100.0 12 msec 5 msec 7 msec
+  2 10.0.1.2 [MPLS: Labels 18/28 Exp 0] 26 msec 34 msec 31 msec
+  3 172.16.100.2 [MPLS: Label 28 Exp 0] 24 msec 23 msec 46 msec
+  4 172.16.100.3 22 msec *  22 msec
+    \end{lstlisting}
+
+\item \textbf{VRF\_A Overeni traceroute R2 -> R1 srv subnet} \\
+      \begin{lstlisting}[language=bash, caption={Overeni traceroute}]
+R2(config)#do traceroute vrf VRF_A 172.16.1.254
+Type escape sequence to abort.
+Tracing the route to 172.16.1.254
+VRF info: (vrf in name/id, vrf out name/id)
+  1 172.16.100.2 14 msec 6 msec 6 msec
+  2 10.0.1.4 [MPLS: Labels 16/32 Exp 0] 34 msec 73 msec 16 msec
+  3 172.16.100.0 [MPLS: Label 32 Exp 0] 13 msec 55 msec 28 msec
+  4 172.16.100.1 37 msec 27 msec * 
+    \end{lstlisting}
+
+
+
+
+\item \textbf{VRF\_B Overeni traceroute R1 -\> R2 srv subnet} \\
+      \begin{lstlisting}[language=bash, caption={Overeni traceroute}]
+R1(config)#do traceroute vrf VRF_B 192.168.2.254
+Type escape sequence to abort.
+Tracing the route to 192.168.2.254
+VRF info: (vrf in name/id, vrf out name/id)
+  1 192.168.100.0 5 msec 11 msec 3 msec
+  2 10.0.1.2 [MPLS: Labels 18/25 Exp 0] 10 msec 33 msec 13 msec
+  3 192.168.100.2 [MPLS: Label 25 Exp 0] 26 msec 16 msec 16 msec
+  4 192.168.100.3 25 msec *  9 msec
+    \end{lstlisting}
+
+\item \textbf{VRF\_B Overeni traceroute R2 -> R1 srv subnet} \\
+      \begin{lstlisting}[language=bash, caption={Overeni traceroute}]
+R2(config)#do traceroute vrf VRF_B 192.168.1.254
+Type escape sequence to abort.
+Tracing the route to 192.168.1.254
+VRF info: (vrf in name/id, vrf out name/id)
+  1 192.168.100.2 2 msec 7 msec 3 msec
+  2 10.0.1.4 [MPLS: Labels 16/30 Exp 0] 30 msec 33 msec 29 msec
+  3 192.168.100.0 [MPLS: Label 30 Exp 0] 10 msec 6 msec 10 msec
+  4 192.168.100.1 21 msec 32 msec * 
+    \end{lstlisting}
+
+
+     \item \textbf{Konektivita pres MPLS z R2 na R1 VRF A DG} \\
+    \begin{lstlisting}[language=bash, caption={Ping na R1 DG VRF A}]
+R2(config)#do ping vrf VRF_A 172.16.1.254
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 172.16.1.254, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 10/16/23 ms
+    \end{lstlisting}
+     \item \textbf{Konektivita pres MPLS z R2 na R1 VRF B DG} \\
+    \begin{lstlisting}[language=bash, caption={Ping na R1 DG VRF B}]
+R2(config)#do ping vrf VRF_B 192.168.1.254
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 192.168.1.254, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 17/22/33 ms
+    \end{lstlisting}
+\end{itemize}
+
+\subsubsection{PWAN}
+\begin{itemize}
+    \item \textbf{BGP tabulka RR} \\
+    \begin{lstlisting}[language=bash, caption={Ping na R1 DG VRF B}]
+PWan#show bgp vpnv4 unicast all
+
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:10
+ *>i  172.16.1.0/24    1.1.1.1                  2    100      0 ?
+ *>i  172.16.2.0/24    2.2.2.2                  2    100      0 ?
+ *>i  172.16.100.0/31  1.1.1.1                  0    100      0 ?
+ *>i  172.16.100.2/31  2.2.2.2                  0    100      0 ?
+ *>i  172.16.255.1/32  1.1.1.1                  1    100      0 ?
+ *>i  172.16.255.2/32  2.2.2.2                  1    100      0 ?
+Route Distinguisher: 1:11
+ *>i  1.1.1.11/32      1.1.1.1                  0    100      0 11 ?
+ *>i  2.2.2.11/32      2.2.2.2                  0    100      0 22 ?
+ *>i  192.168.1.0      1.1.1.1                  0    100      0 11 ?
+ *>i  192.168.2.0      2.2.2.2                  0    100      0 22 ?
+ *>i  192.168.100.0/31 1.1.1.1                  0    100      0 11 ?
+ *>i  192.168.100.2/31 2.2.2.2                  0    100      0 22 ?
+ *>i  192.168.255.1/32 1.1.1.1                  0    100      0 11 ?
+ *>i  192.168.255.2/32 2.2.2.2                  0    100      0 22 ?
+Route Distinguisher: 1:12
+ *>i  77.77.77.254/32  10.10.10.10              0    100      0 ?
+    \end{lstlisting}
+
+    \item 
+    
+    \begin{lstlisting}[language=bash, caption={Ping na R1 DG VRF B}]
+PWan#show ip route 
+Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP
+       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area 
+       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2
+       E1 - OSPF external type 1, E2 - OSPF external type 2
+       i - IS-IS, su - IS-IS summary, L1 - IS-IS level-1, L2 - IS-IS level-2
+       ia - IS-IS inter area, * - candidate default, U - per-user static route
+       o - ODR, P - periodic downloaded static route, H - NHRP, l - LISP
+       a - application route
+       + - replicated route, % - next hop override, p - overrides from PfR
+
+Gateway of last resort is not set
+
+      1.0.0.0/32 is subnetted, 1 subnets
+O        1.1.1.1 [110/2] via 10.0.1.3, 3w2d, GigabitEthernet0/2
+      2.0.0.0/32 is subnetted, 1 subnets
+O        2.2.2.2 [110/2] via 10.0.1.5, 3w2d, GigabitEthernet0/3
+      10.0.0.0/8 is variably subnetted, 7 subnets, 2 masks
+C        10.0.1.0/31 is directly connected, GigabitEthernet0/1
+L        10.0.1.0/32 is directly connected, GigabitEthernet0/1
+C        10.0.1.2/31 is directly connected, GigabitEthernet0/2
+L        10.0.1.2/32 is directly connected, GigabitEthernet0/2
+C        10.0.1.4/31 is directly connected, GigabitEthernet0/3
+L        10.0.1.4/32 is directly connected, GigabitEthernet0/3
+O        10.10.10.10/32 [110/2] via 10.0.1.1, 3w2d, GigabitEthernet0/1
+      100.0.0.0/32 is subnetted, 1 subnets
+C        100.100.100.100 is directly connected, Loopback0
+    \end{lstlisting}
+
+\end{itemize}
+ 
+\subsection{BGP Konfigurace pro IPv6}
+
+
+
+\subsubsection{PeWan1}
+\begin{itemize}
+    \item \textbf{Sousedstvi s RR(PWan) a R1 v ramci BGP EBGP session ve VRF B} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+2001:DB8:B:104::A
+                4           11       7      10       29    0    0 00:02:24        3
+100.100.100.100 4            1      27      14       29    0    0 00:02:24        6
+    \end{lstlisting}
+     \item \textbf{Prijate routy v ramci VRF B EBGP session s R1} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+Route Distinguisher: 1:11 (default for vrf VRF_B)
+ *>   2001:DB8:B:1::/64
+                       2001:DB8:B:104::A
+                                                0             0 11 ?
+ *>   2001:DB8:B:101::/64
+                       2001:DB8:B:104::A
+                                                0             0 11 ?
+ r>   2001:DB8:B:104::/64
+                       2001:DB8:B:104::A
+                                                0             0 11 ?
+    \end{lstlisting}
+    \item \textbf{Prijate VRF routy} \\
+    \begin{lstlisting}[language=bash, caption={VRF konektivita}]
+    
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:10 (default for vrf VRF_A)
+ *>   2001:DB8:A:1::/64
+                       FE80::5054:FF:FE12:516
+                                                2         32768 ?
+ *>i  2001:DB8:A:2::/64
+                       ::FFFF:2.2.2.2           2    100      0 ?
+ *>   2001:DB8:A:100::/64
+                       ::                       0         32768 ?
+ *>i  2001:DB8:A:102::/64
+                       ::FFFF:2.2.2.2           0    100      0 ?
+ *>i  2001:DB8:C:77::7/128
+                       ::FFFF:10.10.10.10
+                                                0    100      0 ?
+Route Distinguisher: 1:11 (default for vrf VRF_B)
+ *>   2001:DB8:B:1::/64
+                       2001:DB8:B:104::A
+                                                0             0 11 ?
+ *>i  2001:DB8:B:2::/64
+                       ::FFFF:2.2.2.2           0    100      0 22 ?
+ *>   2001:DB8:B:101::/64
+                       2001:DB8:B:104::A
+                                                0             0 11 ?
+ *>i  2001:DB8:B:102::/64
+                       ::FFFF:2.2.2.2           0    100      0 22 ?
+ r>   2001:DB8:B:104::/64
+                       2001:DB8:B:104::A
+                                                0             0 11 ?
+ *>i  2001:DB8:B:106::/64
+                       ::FFFF:2.2.2.2           0    100      0 22 ?
+ *>i  2001:DB8:C:77::7/128
+                       ::FFFF:10.10.10.10
+                                                0    100      0 ?
+Route Distinguisher: 1:12
+ *>i  2001:DB8:C:77::7/128
+                       ::FFFF:10.10.10.10
+                                                0    100      0 ?
+    \end{lstlisting}
+    \item \textbf{Test konektivity VRF A pres MPLS core na z R1 na R2} \\
+    \begin{lstlisting}[language=bash, caption={Ping default gateway VRF A R2}]
+R1(config)#do ping vrf VRF_A 2001:DB8:A:2::B
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 2001:DB8:A:2::B, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 6/13/19 ms
+    \end{lstlisting}
+     \item \textbf{Test konektivity VRF B pres MPLS core z R1 na R2} \\
+    \begin{lstlisting}[language=bash, caption={Ping default gateway VRF B R2}]
+R1(config)#do ping vrf VRF_B 2001:DB8:B:2::B
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 2001:DB8:B:2::B, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 16/21/31 ms
+    \end{lstlisting}
+\end{itemize}
+
+\subsubsection{PeWan2}
+\begin{itemize}
+    \item \textbf{Sousedstvi s RR a R2 v ramci EBGP session ve VRF B} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+2001:DB8:B:106::A
+                4           22      32      33       84    0    0 00:15:23        3
+100.100.100.100 4            1     151     103       84    0    0 01:14:00        6
+    \end{lstlisting}
+
+    \item \textbf{Prijate routy od R2 v ramci EBGP session ve VRF B} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:11 (default for vrf VRF_B)
+ *>   2001:DB8:B:2::/64
+                       2001:DB8:B:106::A
+                                                0             0 22 ?
+ *>   2001:DB8:B:102::/64
+                       2001:DB8:B:106::A
+                                                0             0 22 ?
+ r>   2001:DB8:B:106::/64
+                       2001:DB8:B:106::A
+                                                0             0 22 ?
+
+Total number of prefixes 3 
+    \end{lstlisting}
+    
+    \item \textbf{Prijate VRF routy} \\
+    \begin{lstlisting}[language=bash, caption={Sousedstvi}]
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:10 (default for vrf VRF_A)
+ *>i  2001:DB8:A:1::/64
+                       ::FFFF:1.1.1.1           2    100      0 ?
+ *>   2001:DB8:A:2::/64
+                       FE80::5054:FF:FE01:9611
+                                                2         32768 ?
+ *>i  2001:DB8:A:100::/64
+                       ::FFFF:1.1.1.1           0    100      0 ?
+ *>   2001:DB8:A:102::/64
+                       ::                       0         32768 ?
+ *>i  2001:DB8:C:77::7/128
+                       ::FFFF:10.10.10.10
+                                                0    100      0 ?
+Route Distinguisher: 1:11 (default for vrf VRF_B)
+ *>i  2001:DB8:B:1::/64
+                       ::FFFF:1.1.1.1           0    100      0 11 ?
+ *>   2001:DB8:B:2::/64
+                       2001:DB8:B:106::A
+                                                0             0 22 ?
+ *>i  2001:DB8:B:101::/64
+                       ::FFFF:1.1.1.1           0    100      0 11 ?
+ *>   2001:DB8:B:102::/64
+                       2001:DB8:B:106::A
+                                                0             0 22 ?
+ *>i  2001:DB8:B:104::/64
+                       ::FFFF:1.1.1.1           0    100      0 11 ?
+ r>   2001:DB8:B:106::/64
+                       2001:DB8:B:106::A
+                                                0             0 22 ?
+ *>i  2001:DB8:C:77::7/128
+                       ::FFFF:10.10.10.10
+                                                0    100      0 ?
+Route Distinguisher: 1:12
+ *>i  2001:DB8:C:77::7/128
+                       ::FFFF:10.10.10.10
+                                                0    100      0 ?
+    \end{lstlisting}
+
+
+\end{itemize}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsection{Optimalizace domain id VRF\_A}
+\subsubsection{Pewan1}
+\begin{itemize}
+    \item \textbf{Domain id z pewan0 VRF C} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+PEwan1(config)#
+PEwan1(config)#do show bgp vpnv4 unicast rd 1:12 77.77.77.254/32
+BGP routing table entry for 1:12:77.77.77.254/32, version 16
+Paths: (1 available, best #1, no table)
+  Not advertised to any peer
+  Refresh Epoch 2
+  Local
+    10.10.10.10 (metric 3) (via default) from 100.100.100.100 (100.100.100.100)
+      Origin incomplete, metric 0, localpref 100, valid, internal, best
+      Extended Community: RT:1:12 RT:1:100 OSPF ROUTER ID:10.10.10.10:0 
+        OSPF RT:0.0.0.0:2:0 OSPF DOMAIN ID:0x8005:0x121212121212
+      Originator: 10.10.10.10, Cluster list: 100.100.100.100
+      mpls labels in/out nolabel/22
+      rx pathid: 0, tx pathid: 0x0
+PEwan1(config)#
+    \end{lstlisting}
+    
+\end{itemize}
+\subsubsection{Pewan2}
+\begin{itemize}
+    \item \textbf{Domain id z pewan0 VRF C} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+PEwan2(config)#do show bgp vpnv4 unicast rd 1:12 77.77.77.254/32
+BGP routing table entry for 1:12:77.77.77.254/32, version 85
+Paths: (1 available, best #1, no table)
+  Not advertised to any peer
+  Refresh Epoch 3
+  Local
+    10.10.10.10 (metric 3) (via default) from 100.100.100.100 (100.100.100.100)
+      Origin incomplete, metric 0, localpref 100, valid, internal, best
+      Extended Community: RT:1:12 RT:1:100 OSPF ROUTER ID:10.10.10.10:0 
+        OSPF RT:0.0.0.0:2:0 OSPF DOMAIN ID:0x8005:0x121212121212
+      Originator: 10.10.10.10, Cluster list: 100.100.100.100
+      mpls labels in/out nolabel/22
+      rx pathid: 0, tx pathid: 0x0
+    \end{lstlisting}
+    
+\end{itemize}
+
+\subsubsection{R1}
+\begin{itemize}
+    \item \textbf{domain id u ospv3 cest} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+      77.0.0.0/32 is subnetted, 1 subnets
+O E2     77.77.77.254 [15/1] via 172.16.100.0, 00:00:46, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 10 subnets, 3 masks
+O IA     172.16.2.0/24 
+           [15/3] via 172.16.100.0, 00:00:46, GigabitEthernet0/4.10
+O IA     172.16.100.2/31 
+           [15/2] via 172.16.100.0, 00:00:46, GigabitEthernet0/4.10
+O IA     172.16.255.2/32 
+           [15/2] via 172.16.100.0, 00:00:46, GigabitEthernet0/4.10
+    \end{lstlisting}
+\end{itemize}
+
+\subsubsection{R2}
+\begin{itemize}
+    \item \textbf{domain id u ospv3 cest} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        77.0.0.0/32 is subnetted, 1 subnets
+O E2     77.77.77.254 [15/1] via 172.16.100.2, 00:10:18, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 10 subnets, 3 masks
+O IA     172.16.1.0/24 
+           [15/3] via 172.16.100.2, 00:07:29, GigabitEthernet0/4.10
+O IA     172.16.100.0/31 
+           [15/2] via 172.16.100.2, 00:07:29, GigabitEthernet0/4.10
+O IA     172.16.255.1/32 
+           [15/2] via 172.16.100.2, 00:07:29, GigabitEthernet0/4.10
+    \end{lstlisting}
+\end{itemize}
+
+\subsection{Test konektivity serveru}
+\subsubsection{Test konektivity VRF\_A}
+\begin{itemize}
+    \item \textbf{Traceroute srv1} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 172.16.2.1
+        traceroute to 172.16.2.1 (172.16.2.1), 30 hops max, 46 byte packets
+         1  172.16.1.254 (172.16.1.254)  12.495 ms  11.517 ms  14.029 ms
+         2  172.16.100.0 (172.16.100.0)  24.444 ms  27.902 ms  23.165 ms
+         3  10.0.1.2 (10.0.1.2)  70.792 ms  33.105 ms  37.637 ms
+         4  172.16.100.2 (172.16.100.2)  44.397 ms  58.973 ms  30.598 ms
+         5  172.16.100.3 (172.16.100.3)  53.338 ms  61.848 ms  41.730 ms
+         6  172.16.2.1 (172.16.2.1)  33.641 ms  82.878 ms  116.657 ms
+    \end{lstlisting}
+
+    \item \textbf{Traceroute srv2} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 172.16.1.1
+        traceroute to 172.16.1.1 (172.16.1.1), 30 hops max, 46 byte packets
+         1  172.16.2.254 (172.16.2.254)  25.164 ms  10.829 ms  19.476 ms
+         2  172.16.100.2 (172.16.100.2)  38.079 ms  17.632 ms  22.537 ms
+         3  10.0.1.4 (10.0.1.4)  44.899 ms  86.193 ms  61.854 ms
+         4  172.16.100.0 (172.16.100.0)  36.960 ms  25.259 ms  32.706 ms
+         5  172.16.100.1 (172.16.100.1)  47.830 ms  60.176 ms  31.348 ms
+         6  172.16.1.1 (172.16.1.1)  50.637 ms  59.798 ms  68.062 ms
+
+
+
+         inserthostname-here:~$ traceroute 2001:db8:a:1::a
+         traceroute to 2001:db8:a:1::a (2001:db8:a:1::a), 30 hops max, 72 byte packets
+         1  2001:db8:a:2::b (2001:db8:a:2::b)  47.451 ms  16.886 ms  16.407 ms
+         2  2001:db8:a:102::b (2001:db8:a:102::b)  110.740 ms  15.534 ms  12.703 ms
+         3  *  ::ffff:10.0.1.4 (::ffff:10.0.1.4)  47.444 ms  86.698 ms
+         4  2001:db8:a:100::b (2001:db8:a:100::b)  57.676 ms  39.530 ms  54.854 ms
+         5  2001:db8:a:100::a (2001:db8:a:100::a)  72.938 ms  56.491 ms  44.023 ms
+         6  2001:db8:a:1::a (2001:db8:a:1::a)  59.575 ms  36.923 ms  38.351 ms
+    \end{lstlisting}
+
+    
+\end{itemize}
+\subsubsection{Test konektivity VRF\_B}
+
+\begin{itemize}
+    \item \textbf{Traceroute srv1} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 192.168.2.1
+        traceroute to 192.168.2.1 (192.168.2.1), 30 hops max, 46 byte packets
+         1  192.168.1.254 (192.168.1.254)  17.675 ms  28.371 ms  11.653 ms
+         2  192.168.100.0 (192.168.100.0)  53.716 ms  24.817 ms  33.451 ms
+         3  10.0.1.2 (10.0.1.2)  61.045 ms  49.314 ms  40.029 ms
+         4  192.168.100.2 (192.168.100.2)  23.843 ms  47.334 ms  46.493 ms
+         5  192.168.100.3 (192.168.100.3)  58.324 ms  32.042 ms  31.059 ms
+         6  192.168.2.1 (192.168.2.1)  45.109 ms  47.358 ms  34.869 ms
+    \end{lstlisting}
+
+    \item \textbf{Traceroute srv2} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 192.168.1.1
+        traceroute to 192.168.1.1 (192.168.1.1), 30 hops max, 46 byte packets
+         1  192.168.2.254 (192.168.2.254)  25.684 ms  25.788 ms  25.045 ms
+         2  192.168.100.2 (192.168.100.2)  21.060 ms  27.982 ms  22.079 ms
+         3  10.0.1.4 (10.0.1.4)  88.618 ms  46.111 ms  49.816 ms
+         4  192.168.100.0 (192.168.100.0)  46.283 ms  32.975 ms  30.501 ms
+         5  192.168.100.1 (192.168.100.1)  22.229 ms  26.858 ms  29.557 ms
+         6  192.168.1.1 (192.168.1.1)  40.166 ms  71.373 ms  38.390 ms
+    \end{lstlisting}
+
+    
+\end{itemize}
+
+\subsection{Konektivita s PWan0}
+
+\subsubsection{VRF\_A}
+\begin{itemize}
+    \item \textbf{Traceroute srv1} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 77.77.77.254
+        traceroute to 77.77.77.254 (77.77.77.254), 30 hops max, 46 byte packets
+         1  172.16.1.254 (172.16.1.254)  23.857 ms  12.944 ms  11.777 ms
+         2  172.16.100.0 (172.16.100.0)  27.735 ms  16.317 ms  32.842 ms
+         3  10.0.1.2 (10.0.1.2)  72.105 ms  33.026 ms  27.638 ms
+         4  77.77.77.254 (77.77.77.254)  39.540 ms  57.567 ms  *
+    \end{lstlisting}
+
+    \item \textbf{Traceroute srv2} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 77.77.77.254
+        traceroute to 77.77.77.254 (77.77.77.254), 30 hops max, 46 byte packets
+         1  172.16.2.254 (172.16.2.254)  6.888 ms  22.212 ms  21.384 ms
+         2  172.16.100.2 (172.16.100.2)  89.432 ms  50.233 ms  37.166 ms
+         3  10.0.1.4 (10.0.1.4)  101.136 ms  79.274 ms  47.986 ms
+         4  77.77.77.254 (77.77.77.254)  36.202 ms  115.372 ms  *
+    \end{lstlisting}
+\end{itemize}
+
+
+\subsubsection{VRF\_B}
+\begin{itemize}
+    \item \textbf{Traceroute srv1} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 77.77.77.254
+        traceroute to 77.77.77.254 (77.77.77.254), 30 hops max, 46 byte packets
+         1  192.168.1.254 (192.168.1.254)  11.891 ms  13.362 ms  8.885 ms
+         2  192.168.100.0 (192.168.100.0)  23.240 ms  20.386 ms  13.006 ms
+         3  10.0.1.2 (10.0.1.2)  57.477 ms  36.266 ms  37.666 ms
+         4  77.77.77.254 (77.77.77.254)  34.190 ms  26.763 ms  *
+    \end{lstlisting}
+
+    \item \textbf{Traceroute srv2} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 77.77.77.254
+        traceroute to 77.77.77.254 (77.77.77.254), 30 hops max, 46 byte packets
+         1  192.168.2.254 (192.168.2.254)  21.607 ms  4.855 ms  5.336 ms
+         2  192.168.100.2 (192.168.100.2)  16.318 ms  31.674 ms  34.016 ms
+         3  10.0.1.4 (10.0.1.4)  47.566 ms  42.879 ms  56.088 ms
+         4  77.77.77.254 (77.77.77.254)  44.085 ms  41.782 ms  *
+    \end{lstlisting}
+
+\end{itemize}
+
+\subsection{IPv6 VRF A}
+
+\subsubsection{R1}
+    \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        R1#show ipv6 route vrf VRF_A
+        IPv6 Routing Table - VRF_A - 8 entries
+        C   2001:DB8:A:1::/64 [0/0]
+             via GigabitEthernet0/1, directly connected
+        L   2001:DB8:A:1::B/128 [0/0]
+             via GigabitEthernet0/1, receive
+        OI  2001:DB8:A:2::/64 [15/3]
+             via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.10
+        C   2001:DB8:A:100::/64 [0/0]
+             via GigabitEthernet0/4.10, directly connected
+        L   2001:DB8:A:100::A/128 [0/0]
+             via GigabitEthernet0/4.10, receive
+        OI  2001:DB8:A:102::/64 [15/2]
+             via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.10
+        OE2 2001:DB8:C:77::7/128 [15/1]
+             via FE80::5054:FF:FE1B:A2C1, GigabitEthernet0/4.10
+        L   FF00::/8 [0/0]
+             via Null0, receive
+    \end{lstlisting}
+
+
+
+\subsubsection{R2}
+    \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        R2#show ipv6  route vrf VRF_A
+        IPv6 Routing Table - VRF_A - 8 entries
+        OI  2001:DB8:A:1::/64 [15/3]
+             via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.10
+        C   2001:DB8:A:2::/64 [0/0]
+             via GigabitEthernet0/1, directly connected
+        L   2001:DB8:A:2::B/128 [0/0]
+             via GigabitEthernet0/1, receive
+        OI  2001:DB8:A:100::/64 [15/2]
+             via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.10
+        C   2001:DB8:A:102::/64 [0/0]
+             via GigabitEthernet0/4.10, directly connected
+        L   2001:DB8:A:102::A/128 [0/0]
+             via GigabitEthernet0/4.10, receive
+        OE2 2001:DB8:C:77::7/128 [15/1]
+             via FE80::5054:FF:FE08:8549, GigabitEthernet0/4.10
+        L   FF00::/8 [0/0]
+             via Null0, receive
+    \end{lstlisting}
+
+
+\section{SPCore}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=1\textwidth]{SPcore.png}
+    \caption{SPcore}
+    \label{fig:muj_obrazek}
+\end{figure}
+\subsection{Adresace SPCore}
+\begin{table}[h]
+\centering
+\caption{Adresní plán pro VRF A (VLAN 10)}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Segment} & \textbf{IPv6 Subnet} & \textbf{PE IP} & \textbf{CE IP} & \textbf{VLAN} \\ \midrule
+R1 -- R2 & 2001:db8:a:300::/64 & .2, ::B & .1, ::A & 10 \\
+VRF A (R1) & 2001:db8:a:3::/64    & ---     & .254 (GW), ::B & 10 \\
+VRF A (R2) & 2001:db8:a:4::/64    & ---     & .254 (GW), ::B & 10 \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[H]
+\centering
+\caption{Loopback rozhraní v SPCore}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Zařízení} & \textbf{IPv4 Loopback0} \\ \midrule
+PESP1 (propojen s R1) & 11.11.11.11/32  \\
+PESP2 (propojen s R2) & 22.22.22.22/32  \\
+P-SP (Core Router)    & 111.111.111.111/32  \\ 
+PeNet (Core Router)    & 33.33.33.33/32  \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Adresní plán propojů v SPCore (IS-IS/LDP)}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Propoj (Linka)} & \textbf{IPv4 Subnet} & \textbf{IP na P-SP} & \textbf{IP na PESPx} \\ \midrule
+P-SP --- PESP1          & 10.0.1.0/31          & 10.0.1.0            & 10.0.1.1             \\
+P-SP --- PESP2          & 10.0.1.2/31          & 10.0.1.2            & 10.0.1.3             \\
+P-SP --- PENet          & 10.0.1.4/31          & 10.0.1.4            & 10.0.1.5             \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Adresace záložního segmentu}
+\begin{table}[H]
+\centering
+\caption{Nahradni konektivita pro VRF A}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{VRF} & \textbf{Typ zálohy} & \textbf{Transportní protokol} & \textbf{Směrování na CE} \\ \midrule
+VRF\_A & L2VPN (AToM) & ATOM MPLS & Floating Static (AD 200) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Adresace rozhraní směrem do SPCore (VLAN 10)}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Propoj} & \textbf{IP adresa} \\ \midrule
+R1 - PESP1 & 172.16.100.6/31\\
+R2 - PESP2 & 172.16.100.7/31\\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Konfigurace IS-IS (NET adresy)}
+\begin{table}[H]
+\centering
+\caption{Přiřazení NET adres pro IS-IS proces v SPCore}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Zařízení} & \textbf{Loopback0} & \textbf{NET (Network Entity Title)} \\ \midrule
+PESP1 & 11.11.11.11 & 49.0001.0110.1101.1011.00 \\
+PESP2 & 22.22.22.22 & 49.0001.0220.2202.2022.00 \\
+P-SP  & 111.111.111.111 & 49.0001.1111.1111.1111.00 \\
+PeNet & 33.33.33.33 & 49.0001.0330.3303.3033.00 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{AToM MPLS konfigurace}
+\subsubsection{Pesp1}
+\begin{itemize}
+    \item \textbf{Ukazka pseudowire stavu} \\
+     \begin{lstlisting}[language=bash, caption={pseudowire stav}]
+  Pesp1#sh xconnect all
+Legend:    XC ST=Xconnect State  S1=Segment1 State  S2=Segment2 State
+  UP=Up       DN=Down            AD=Admin Down      IA=Inactive
+  SB=Standby  HS=Hot Standby     RV=Recovering      NH=No Hardware
+
+XC ST  Segment 1                         S1 Segment 2                         S2
+------+---------------------------------+--+
+UP pri   ac Gi0/1.100:100(Eth VLAN)      UP mpls 22.22.22.22:10               UP
+    \end{lstlisting}
+\end{itemize}
+\subsubsection{Pesp2}
+\begin{itemize}
+    \item \textbf{Ukazka pseudowire stavu} \\
+     \begin{lstlisting}[language=bash, caption={pseudowire stav}]
+PEsp2#sh xconnect all
+Legend:    XC ST=Xconnect State  S1=Segment1 State  S2=Segment2 State
+  UP=Up       DN=Down            AD=Admin Down      IA=Inactive
+  SB=Standby  HS=Hot Standby     RV=Recovering      NH=No Hardware
+
+XC ST  Segment 1                         S1 Segment 2                         S2
+------+---------------------------------+--+---------------------------------+--
+UP pri   ac Gi0/1.100:100(Eth VLAN)      UP mpls 11.11.11.11:10               UP
+    \end{lstlisting}
+\end{itemize}
+\subsubsection{R1}
+\begin{itemize}
+    \item \textbf{Routovaci tabulka pro VRF T} \\
+    Nejdulezitejsi statika ve VRF T, ktera se leakne do VRF A pro transport, a mela by videt  172.16.2.0/24, jako primo pripojenou sit v jednom L2 segmentu
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+      77.0.0.0/32 is subnetted, 1 subnets
+B        77.77.77.254 
+           [20/2] via 172.16.100.0 (VRF_A), 2d19h, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 8 subnets, 3 masks
+B        172.16.1.0/24 is directly connected, 2d19h, GigabitEthernet0/1
+L        172.16.1.254/32 is directly connected, GigabitEthernet0/1
+S        172.16.2.0/24 [200/0] via 172.16.100.7
+B        172.16.100.0/31 is directly connected, 2d19h, GigabitEthernet0/4.10
+L        172.16.100.1/32 is directly connected, GigabitEthernet0/4.10
+C        172.16.100.6/31 is directly connected, GigabitEthernet0/3
+L        172.16.100.6/32 is directly connected, GigabitEthernet0/3
+B        172.16.255.1/32 is directly connected, 2d19h, Loopback10
+    \end{lstlisting}
+      \item \textbf{Routovaci tabulka pro VRF A} \\ 
+      Vidi naprikald gw od segmentu R2  172.16.1.254/32, coz je mimo segment R1 
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+      77.0.0.0/32 is subnetted, 1 subnets
+O IA     77.77.77.254 [15/2] via 172.16.100.0, 2d20h, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 8 subnets, 3 masks
+C        172.16.1.0/24 is directly connected, GigabitEthernet0/1
+L        172.16.1.254/32 is directly connected, GigabitEthernet0/1
+B        172.16.2.0/24 [20/0] via 172.16.100.7 (VRF_T), 00:38:25
+C        172.16.100.0/31 is directly connected, GigabitEthernet0/4.10
+L        172.16.100.1/32 is directly connected, GigabitEthernet0/4.10
+B        172.16.100.6/31 is directly connected, 00:38:25, GigabitEthernet0/3
+L        172.16.100.6/32 is directly connected, GigabitEthernet0/3
+C        172.16.255.1/32 is directly connected, Loopback10
+    \end{lstlisting}
+     \item \textbf{Overeni ARP Tabulky} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+
+R1(config)#do show arp vrf VRF_T
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  172.16.100.6            -   5254.000e.99b3  ARPA   GigabitEthernet0/3.100
+Internet  172.16.100.7           27   5254.0010.d64d  ARPA   GigabitEthernet0/3.100
+    \end{lstlisting}
+
+    \item \textbf{Overeni traceroute} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+
+R1(config)#do traceroute vrf VRF_A 172.16.100.101
+Type escape sequence to abort.
+Tracing the route to 172.16.100.101
+VRF info: (vrf in name/id, vrf out name/id)
+  1 172.16.100.7 24 msec *  20 msec
+    \end{lstlisting}
+    
+    \item \textbf{Ping z R1 VRF T na GW R2 z VRF A} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+      R1(config)#do ping vrf VRF_T 172.16.2.254
+    Type escape sequence to abort.
+    Sending 5, 100-byte ICMP Echos to 172.16.2.254, timeout is 2 seconds:
+    !!!!!
+    Success rate is 100 percent (5/5), round-trip min/avg/max = 15/28/55 ms
+    \end{lstlisting}
+       \item \textbf{Ping z R1 VRF A na GW R2 z VRF A} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+      R1(config)#do ping vrf VRF_A 172.16.2.254
+    Type escape sequence to abort.
+    Sending 5, 100-byte ICMP Echos to 172.16.2.254, timeout is 2 seconds:
+    !!!!!
+    Success rate is 100 percent (5/5), round-trip min/avg/max = 17/24/35 ms
+    \end{lstlisting}
+
+    \item \textbf{Test konektivity v VRF A - Alpine0 - Alpine1} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+      inserthostname-here:~$ traceroute 2001:db8:a:3::1
+    traceroute to 2001:db8:a:3::1 (2001:db8:a:3::1), 30 hops max, 72 byte packets
+     1  2001:db8:a:4::b (2001:db8:a:4::b)  13.185 ms  21.613 ms  24.039 ms
+     2  2001:db8:a:300::2 (2001:db8:a:300::2)  59.826 ms  37.872 ms  42.971 ms
+     3  2001:db8:a:3::1 (2001:db8:a:3::1)  53.751 ms  76.509 ms  39.862 ms
+    \end{lstlisting}
+
+    \item \textbf{Test konektivity v VRF A - Alpine1 - Alpine0} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+      inserthostname-here:~$ traceroute 2001:db8:a:4::1
+    traceroute to 2001:db8:a:4::1 (2001:db8:a:4::1), 30 hops max, 72 byte packets
+     1  2001:db8:a:3::b (2001:db8:a:3::b)  16.360 ms  11.630 ms  14.937 ms
+     2  2001:db8:a:300::1 (2001:db8:a:300::1)  52.992 ms  49.203 ms  85.820 ms
+     3  2001:db8:a:4::1 (2001:db8:a:4::1)  79.894 ms  66.813 ms  73.790 ms
+    \end{lstlisting}
+    
+     \item \textbf{Lokalni BGP Session} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:10 (default for vrf VRF_A)
+ *>   77.77.77.254/32  172.16.100.0             2         32768 ?
+ *>   172.16.1.0/24    0.0.0.0                  0         32768 ?
+ *>   172.16.2.0/24    172.16.100.7             0         32768 ?
+ *>   172.16.100.0/31  0.0.0.0                  0         32768 ?
+ *>   172.16.100.6/31  0.0.0.0                  0         32768 ?
+ *>   172.16.255.1/32  0.0.0.0                  0         32768 ?
+Route Distinguisher: 1:100 (default for vrf VRF_T)
+ *>   77.77.77.254/32  172.16.100.0             2         32768 ?
+ *>   172.16.1.0/24    0.0.0.0                  0         32768 ?
+ *>   172.16.2.0/24    172.16.100.7             0         32768 ?
+ *>   172.16.100.0/31  0.0.0.0                  0         32768 ?
+ *>   172.16.100.6/31  0.0.0.0                  0         32768 ?
+ *>   172.16.255.1/32  0.0.0.0                  0         32768 ?
+    \end{lstlisting}
+\end{itemize}
+\subsubsection{PeSp1}
+\begin{itemize}
+    \item \textbf{Stav pseudowiru} \\
+     \begin{lstlisting}[language=bash, caption={stav pseudowiru}]
+      Local intf     Local circuit              Dest address    VC ID      Status
+-------------  -------------------------- --------------- ---------- ----------
+Gi0/1.10       Eth VLAN 10                22.22.22.22     10         UP        
+    \end{lstlisting}
+     \item \textbf{LDP Sousedi} \\
+     PEsp1 ma primo pripojeneho jenom Psp, ale i tak diky ATOMu si dohodl ldp session s PEsp2
+     \begin{lstlisting}[language=bash, caption={stav pseudowiru}]
+   Peer LDP Ident: 111.111.111.111:0; Local LDP Ident 11.11.11.11:0
+        TCP connection: 111.111.111.111.14487 - 11.11.11.11.646
+        State: Oper; Msgs sent/rcvd: 104/104; Downstream
+        Up time: 01:24:08
+        LDP discovery sources:
+          GigabitEthernet0/2, Src IP addr: 10.0.1.0
+        Addresses bound to peer LDP Ident:
+          10.0.1.4        10.0.1.0        10.0.1.2        111.111.111.111 
+    Peer LDP Ident: 22.22.22.22:0; Local LDP Ident 11.11.11.11:0
+        TCP connection: 22.22.22.22.13248 - 11.11.11.11.646
+        State: Oper; Msgs sent/rcvd: 42/42; Downstream
+        Up time: 00:27:52
+        LDP discovery sources:
+          Targeted Hello 11.11.11.11 -> 22.22.22.22, active, passive
+        Addresses bound to peer LDP Ident:
+          10.0.1.3        22.22.22.22   
+    \end{lstlisting}
+    \item \textbf{ISIS Rib} \\
+     \begin{lstlisting}[language=bash, caption={stav pseudowiru}]
+   10.0.1.0/31
+  [115/L2/20] via 10.0.1.0(GigabitEthernet0/2), from 111.111.111.111, tag 0, LSP[4/4/7] 
+
+10.0.1.2/31
+  [115/L2/20] via 10.0.1.0(GigabitEthernet0/2), from 111.111.111.111, tag 0, LSP[4/4/7] 
+              (installed)
+  [115/L2/30] via 10.0.1.0(GigabitEthernet0/2), from 22.22.22.22, tag 0, LSP[4/7/7] 
+
+10.0.1.4/31
+  [115/L2/20] via 10.0.1.0(GigabitEthernet0/2), from 111.111.111.111, tag 0, LSP[4/4/7] 
+              (installed)
+  [115/L2/30] via 10.0.1.0(GigabitEthernet0/2), from 33.33.33.33, tag 0, LSP[4/5/7] 
+          
+22.22.22.22/32
+  [115/L2/30] via 10.0.1.0(GigabitEthernet0/2), from 22.22.22.22, tag 0, LSP[4/7/7] 
+              (installed)
+          
+33.33.33.33/32
+  [115/L2/30] via 10.0.1.0(GigabitEthernet0/2), from 33.33.33.33, tag 0, LSP[4/5/7] 
+              (installed)
+          
+111.111.111.111/32
+  [115/L2/20] via 10.0.1.0(GigabitEthernet0/2), from 111.111.111.111, tag 0, LSP[4/4/7] 
+              (installed)   
+    \end{lstlisting}
+    \subsection{R2}
+\begin{itemize}
+    \item \textbf{Routovaci tabulka pro VRF T} \\
+    Nejdulezitejsi statika ve VRF T, ktera se leakne do VRF A pro transport, a mela by videt \textbf{172.16.1.0/24}, jako primo pripojenou sit v jednom L2 segmentu
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+       77.0.0.0/32 is subnetted, 1 subnets
+B        77.77.77.254 
+           [20/2] via 172.16.100.2 (VRF_A), 2d20h, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 8 subnets, 3 masks
+S        172.16.1.0/24 [200/0] via 172.16.100.6
+B        172.16.2.0/24 is directly connected, 2d20h, GigabitEthernet0/1
+L        172.16.2.254/32 is directly connected, GigabitEthernet0/1
+B        172.16.100.2/31 is directly connected, 2d20h, GigabitEthernet0/4.10
+L        172.16.100.3/32 is directly connected, GigabitEthernet0/4.10
+C        172.16.100.6/31 is directly connected, GigabitEthernet0/3
+L        172.16.100.7/32 is directly connected, GigabitEthernet0/3
+B        172.16.255.2/32 is directly connected, 2d20h, Loopback10
+    \end{lstlisting}
+      \item \textbf{Routovaci tabulka pro VRF A} \\ 
+      Vidi naprikald gw od segmentu R2  172.16.1.254/32, coz je mimo segment R1 
+      \begin{lstlisting}[language=bash, caption={VRF A RIB}]
+      77.0.0.0/32 is subnetted, 1 subnets
+O IA     77.77.77.254 [15/2] via 172.16.100.2, 2d20h, GigabitEthernet0/4.10
+      172.16.0.0/16 is variably subnetted, 8 subnets, 3 masks
+B        172.16.1.0/24 [20/0] via 172.16.100.6 (VRF_T), 00:41:57
+C        172.16.2.0/24 is directly connected, GigabitEthernet0/1
+L        172.16.2.254/32 is directly connected, GigabitEthernet0/1
+C        172.16.100.2/31 is directly connected, GigabitEthernet0/4.10
+L        172.16.100.3/32 is directly connected, GigabitEthernet0/4.10
+B        172.16.100.6/31 is directly connected, 00:41:57, GigabitEthernet0/3
+L        172.16.100.7/32 is directly connected, GigabitEthernet0/3
+C        172.16.255.2/32 is directly connected, Loopback10
+    \end{lstlisting}
+     \item \textbf{Overeni ARP Tabulky} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+    
+R2(config)#do show arp vrf VRF_T
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  172.16.100.6           25   5254.000e.99b3  ARPA   GigabitEthernet0/3.100
+Internet  172.16.100.7            -   5254.0010.d64d  ARPA   GigabitEthernet0/3.100
+    \end{lstlisting}
+
+\item \textbf{Overeni traceroute} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+    
+R2(config)#do traceroute vrf VRF_A 172.16.100.100
+Type escape sequence to abort.
+Tracing the route to 172.16.100.100
+VRF info: (vrf in name/id, vrf out name/id)
+  1 172.16.100.6 27 msec 19 msec * 
+    \end{lstlisting}
+
+
+    \item \textbf{Ping z R1 VRF T na GW R2 z VRF A} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+      R1(config)#do ping vrf VRF_T 172.16.2.254
+    Type escape sequence to abort.
+    Sending 5, 100-byte ICMP Echos to 172.16.2.254, timeout is 2 seconds:
+    !!!!!
+    Success rate is 100 percent (5/5), round-trip min/avg/max = 15/28/55 ms
+    \end{lstlisting}
+       \item \textbf{Ping z R1 VRF A na GW R2 z VRF A} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+      R1(config)#do ping vrf VRF_A 172.16.2.254
+    Type escape sequence to abort.
+    Sending 5, 100-byte ICMP Echos to 172.16.2.254, timeout is 2 seconds:
+    !!!!!
+    Success rate is 100 percent (5/5), round-trip min/avg/max = 17/24/35 ms
+    \end{lstlisting}
+     \item \textbf{Lokalni BGP Session} \\
+      \begin{lstlisting}[language=bash, caption={VRF T RIB}]
+     Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 1:10 (default for vrf VRF_A)
+ *>   77.77.77.254/32  172.16.100.0             2         32768 ?
+ *>   172.16.1.0/24    0.0.0.0                  0         32768 ?
+ *>   172.16.2.0/24    172.16.100.7             0         32768 ?
+ *>   172.16.100.0/31  0.0.0.0                  0         32768 ?
+ *>   172.16.100.6/31  0.0.0.0                  0         32768 ?
+ *>   172.16.255.1/32  0.0.0.0                  0         32768 ?
+Route Distinguisher: 1:100 (default for vrf VRF_T)
+ *>   77.77.77.254/32  172.16.100.0             2         32768 ?
+ *>   172.16.1.0/24    0.0.0.0                  0         32768 ?
+ *>   172.16.2.0/24    172.16.100.7             0         32768 ?
+ *>   172.16.100.0/31  0.0.0.0                  0         32768 ?
+ *>   172.16.100.6/31  0.0.0.0                  0         32768 ?
+ *>   172.16.255.1/32  0.0.0.0                  0         32768 ?
+    \end{lstlisting}
+\end{itemize}
+\end{itemize}
+
+\subsection{Ipv6 Atom}
+\subsubsection{IPv6 sousede}
+\begin{itemize}
+    \item \textbf{IPv6 sousede R1 - R2} \\
+     \begin{lstlisting}[language=bash, caption={IPv6 sousede}]
+R1#show ipv6 neighbors vrf VRF_T
+IPv6 Address                              Age Link-layer Addr State Interface
+2001:DB8:A:300::1                          15 5254.0010.d64d  STALE Gi0/3.100
+FE80::5054:FF:FE10:D64D                    14 5254.0010.d64d  STALE Gi0/3.100
+    \end{lstlisting}
+      \item \textbf{IPv6 sousede R2 - R1} \\
+     \begin{lstlisting}[language=bash, caption={IPv6 sousede}]
+R2#show ipv6 neighbors vrf VRF_T
+IPv6 Address                              Age Link-layer Addr State Interface
+2001:DB8:A:300::2                          18 5254.000e.99b3  STALE Gi0/3.100
+FE80::5054:FF:FE0E:99B3                    18 5254.000e.99b3  STALE Gi0/3.100
+    \end{lstlisting}
+\end{itemize}
+
+\section{VRF B Zalozni konektivita}
+\begin{table}[h]
+\centering
+\caption{Adresní schéma pro pobočky – VRF B}
+\vspace{2mm}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+\textbf{Segment} & \textbf{IPv6 Subnet} & \textbf{PE IP} & \textbf{CE IP} & \textbf{VLAN} \\ \midrule
+PEsp1 -- R1      & 2001:db8:b:101::/64  & ::1            & ::2            & 11            \\
+PEsp2 -- R2      & 2001:db8:b:102::/64  & ::1            & ::2            & 11            \\
+VRF B (R1 LAN)   & 2001:db8:b:1::/64    & ---            & ::B (GW)       & ---           \\
+VRF B (R2 LAN)   & 2001:db8:b:2::/64    & ---            & ::B (GW)       & ---           \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Adresace Loopbacku v Spcore}
+\vspace{2mm}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+\textbf{Router} & \textbf{Loopback0} & \textbf{loopback1}  \\ \midrule
+PEsp1   & 11.11.11.11   & 11.111.11.11 \\
+PEsp2    & 22.22.22.22   & 22.111.22.22  \\
+PEnet  & 33.33.33.33  & 33.111.33.33    \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Adresace Tunelu 6to4}
+\vspace{2mm}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+\textbf{Router} & \textbf{Ipv6}  \\ \midrule
+PEsp1   & 2002:B6F:B0B:1::1/64  \\
+PEsp2    & 2002:166F:1616:1::1/64   \\
+PEnet  & 2002:216F:2121:1::1/64   \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{6to4 Tunel}
+\subsubsection{Pesp1}
+\begin{itemize}
+    \item \textbf{Stav tunelu} \\
+     \begin{lstlisting}[language=bash, caption={Stav tunelu Pesp1}]
+   Tunnel64 is up, line protocol is up 
+  Hardware is Tunnel
+  MTU 17920 bytes, BW 100 Kbit/sec, DLY 50000 usec, 
+     reliability 255/255, txload 1/255, rxload 1/255
+  Encapsulation TUNNEL, loopback not set
+  Keepalive not set
+  Tunnel linestate evaluation up
+  Tunnel source 11.111.11.11 (Loopback1)
+   Tunnel Subblocks:
+      src-track:
+         Tunnel64 source tracking subblock associated with Loopback1
+          Set of tunnels with source Loopback1, 2 members (includes iterators), on interface <OK>
+  Tunnel protocol/transport IPv6 6to4
+  Tunnel TTL 255
+  Path MTU Discovery, ager 10 mins, min MTU 92
+  Tunnel transport MTU 1480 bytes
+  Tunnel transmit bandwidth 8000 (kbps)
+  Tunnel receive bandwidth 8000 (kbps)
+  Last input 6d19h, output 12:14:14, output hang never
+  Last clearing of "show interface" counters 3w0d
+  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0
+  Queueing strategy: fifo
+  Output queue: 0/0 (size/max)
+  5 minute input rate 0 bits/sec, 0 packets/sec
+  5 minute output rate 0 bits/sec, 0 packets/sec
+     161 packets input, 21684 bytes, 0 no buffer
+     Received 0 broadcasts (0 IP multicasts)
+     0 runts, 0 giants, 0 throttles 
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort
+     194 packets output, 20700 bytes, 0 underruns
+     0 output errors, 0 collisions, 0 interface resets
+     0 unknown protocol drops
+     0 output buffer failures, 0 output buffers swapped out
+    \end{lstlisting}
+    \item \textbf{routovaci tabulka} \\
+     \begin{lstlisting}[language=bash, caption={Stav tunelu Pesp1}]
+S   ::/0 [1/0]
+     via 2002:216F:2121:1::1
+S   2001:DB8:B:1::/64 [1/0]
+     via 2001:DB8:B:101::2
+S   2001:DB8:B:2::/64 [1/0]
+     via 2002:166F:1616:1::1, Tunnel64
+C   2001:DB8:B:101::/64 [0/0]
+     via GigabitEthernet0/1.11, directly connected
+L   2001:DB8:B:101::1/128 [0/0]
+     via GigabitEthernet0/1.11, receive
+S   2001:DB8:B:102::/64 [1/0]
+     via 2002:166F:1616:1::1, Tunnel64
+S   2002::/16 [1/0]
+     via Tunnel64, directly connected
+C   2002:B6F:B0B:1::/64 [0/0]
+     via Tunnel64, directly connected
+L   2002:B6F:B0B:1::1/128 [0/0]
+     via Tunnel64, receive
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+\end{itemize}
+\subsubsection{Pesp2}
+\begin{itemize}
+    \item \textbf{Stav tunelu} \\
+     \begin{lstlisting}[language=bash, caption={Stav tunelu Pesp1}]
+     Tunnel64 is up, line protocol is up 
+  Hardware is Tunnel
+  MTU 17920 bytes, BW 100 Kbit/sec, DLY 50000 usec, 
+     reliability 255/255, txload 1/255, rxload 1/255
+  Encapsulation TUNNEL, loopback not set
+  Keepalive not set
+  Tunnel linestate evaluation up
+  Tunnel source 22.111.22.22 (Loopback1)
+   Tunnel Subblocks:
+      src-track:
+         Tunnel64 source tracking subblock associated with Loopback1
+          Set of tunnels with source Loopback1, 1 member (includes iterators), on interface <OK>
+  Tunnel protocol/transport IPv6 6to4
+  Tunnel TTL 255
+  Tunnel transport MTU 1480 bytes
+  Tunnel transmit bandwidth 8000 (kbps)
+  Tunnel receive bandwidth 8000 (kbps)
+  Last input 21:22:56, output 21:22:56, output hang never
+  Last clearing of "show interface" counters 1d00h
+  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0
+  Queueing strategy: fifo
+  Output queue: 0/0 (size/max)
+  5 minute input rate 0 bits/sec, 0 packets/sec
+  5 minute output rate 0 bits/sec, 0 packets/sec
+     40 packets input, 5500 bytes, 0 no buffer
+     Received 0 broadcasts (0 IP multicasts)
+     0 runts, 0 giants, 0 throttles 
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort
+     55 packets output, 5600 bytes, 0 underruns
+     0 output errors, 0 collisions, 0 interface resets
+     0 unknown protocol drops
+     0 output buffer failures, 0 output buffers swapped out
+    \end{lstlisting}
+     \item \textbf{routovaci tabulka} \\
+     \begin{lstlisting}[language=bash, caption={Stav tunelu Pesp2}]
+   S   ::/0 [1/0]
+     via 2002:216F:2121:1::1
+S   2001:DB8:B:1::/64 [1/0]
+     via 2002:B6F:B0B:1::1, Tunnel64
+S   2001:DB8:B:2::/64 [1/0]
+     via 2001:DB8:B:102::2
+S   2001:DB8:B:101::/64 [1/0]
+     via 2002:B6F:B0B:1::1, Tunnel64
+C   2001:DB8:B:102::/64 [0/0]
+     via GigabitEthernet0/1.11, directly connected
+L   2001:DB8:B:102::1/128 [0/0]
+     via GigabitEthernet0/1.11, receive
+S   2002::/16 [1/0]
+     via Tunnel64, directly connected
+C   2002:166F:1616:1::/64 [0/0]
+     via Tunnel64, directly connected
+L   2002:166F:1616:1::1/128 [0/0]
+     via Tunnel64, receive
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+\end{itemize}
+\subsubsection{PeNet}
+\begin{itemize}
+    \item \textbf{Stav tunelu} \\
+     \begin{lstlisting}[language=bash, caption={Stav tunelu Pesp1}]
+     Tunnel64 is up, line protocol is up 
+  Hardware is Tunnel
+  MTU 17920 bytes, BW 100 Kbit/sec, DLY 50000 usec, 
+     reliability 255/255, txload 1/255, rxload 1/255
+  Encapsulation TUNNEL, loopback not set
+  Keepalive not set
+  Tunnel linestate evaluation up
+  Tunnel source 33.111.33.33 (Loopback1)
+   Tunnel Subblocks:
+      src-track:
+         Tunnel64 source tracking subblock associated with Loopback1
+          Set of tunnels with source Loopback1, 1 member (includes iterators), on interface <OK>
+  Tunnel protocol/transport IPv6 6to4
+  Tunnel TTL 255
+  Path MTU Discovery, ager 10 mins, min MTU 92
+  Tunnel transport MTU 1480 bytes
+  Tunnel transmit bandwidth 8000 (kbps)
+  Tunnel receive bandwidth 8000 (kbps)
+  Last input 21:24:37, output 21:24:37, output hang never
+  Last clearing of "show interface" counters 22:37:22
+  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0
+  Queueing strategy: fifo
+  Output queue: 0/0 (size/max)
+  5 minute input rate 0 bits/sec, 0 packets/sec
+  5 minute output rate 0 bits/sec, 0 packets/sec
+     25 packets input, 3500 bytes, 0 no buffer
+     Received 0 broadcasts (0 IP multicasts)
+     0 runts, 0 giants, 0 throttles 
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort
+     49 packets output, 4900 bytes, 0 underruns
+     0 output errors, 0 collisions, 0 interface resets
+     0 unknown protocol drops
+     0 output buffer failures, 0 output buffers swapped out
+    \end{lstlisting}
+     \item \textbf{Routovaci tabulka} \\
+     \begin{lstlisting}[language=bash, caption={Stav tunelu Pesp1}]
+C   2001:7:8:9::/64 [0/0]
+     via Loopback789, directly connected
+L   2001:7:8:9::1/128 [0/0]
+     via Loopback789, receive
+S   2001:DB8:B:1::/64 [1/0]
+     via 2002:B6F:B0B:1::1, Tunnel64
+S   2001:DB8:B:2::/64 [1/0]
+     via 2002:166F:1616:1::1, Tunnel64
+S   2001:DB8:B:101::/64 [1/0]
+     via 2002:B6F:B0B:1::1, Tunnel64
+S   2001:DB8:B:102::/64 [1/0]
+     via 2002:166F:1616:1::1, Tunnel64
+S   2002::/16 [1/0]
+     via Tunnel64, directly connected
+C   2002:2121:2121:1::/64 [0/0]
+     via Tunnel64, directly connected
+L   2002:2121:2121:1::1/128 [0/0]
+     via Tunnel64, receive
+C   2002:216F:2121:1::/64 [0/0]
+     via Tunnel64, directly connected
+L   2002:216F:2121:1::1/128 [0/0]
+     via Tunnel64, receive
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+\end{itemize}
+\subsubsection{R1}
+\begin{itemize}
+     \item \textbf{Routovaci tabulka po shutdownu primarni konektivity} \\
+     \begin{lstlisting}[language=bash, caption={Stav tunelu Pesp1}]
+S   ::/0 [1/0]
+     via 2001:DB8:B:101::1
+C   2001:DB8:B:1::/64 [0/0]
+     via GigabitEthernet0/2, directly connected
+L   2001:DB8:B:1::B/128 [0/0]
+     via GigabitEthernet0/2, receive
+C   2001:DB8:B:101::/64 [0/0]
+     via GigabitEthernet0/3.11, directly connected
+L   2001:DB8:B:101::2/128 [0/0]
+     via GigabitEthernet0/3.11, receive
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+\end{itemize}
+\subsubsection{R2}
+\begin{itemize}
+     \item \textbf{Routovaci tabulka po shutdownu primarni konektivity} \\
+     \begin{lstlisting}[language=bash, caption={Stav tunelu Pesp1}]
+S   ::/0 [1/0]
+     via 2001:DB8:B:102::1
+C   2001:DB8:B:2::/64 [0/0]
+     via GigabitEthernet0/2, directly connected
+L   2001:DB8:B:2::B/128 [0/0]
+     via GigabitEthernet0/2, receive
+C   2001:DB8:B:102::/64 [0/0]
+     via GigabitEthernet0/3.11, directly connected
+L   2001:DB8:B:102::2/128 [0/0]
+     via GigabitEthernet0/3.11, receive
+L   FF00::/8 [0/0]
+     via Null0, receive
+    \end{lstlisting}
+\end{itemize}
+\subsection{IPv6 konektivita v rámci VRF\_B mezi srv}
+\subsubsection{Test konektivity VRF\_B}
+
+\begin{itemize}
+    \item \textbf{Traceroute srv1} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute -6 2001:DB8:B:2::1
+        traceroute to 2001:DB8:B:2::1 (2001:db8:b:2::1), 30 hops max, 72 byte packets
+         1  2001:db8:b:1::b (2001:db8:b:1::b)  16.681 ms  30.050 ms  63.155 ms
+         2  2001:db8:b:101::1 (2001:db8:b:101::1)  29.798 ms  34.398 ms  14.421 ms
+         3  2002:166f:1616:1::1 (2002:166f:1616:1::1)  50.955 ms  54.133 ms  50.415 ms
+         4  2001:db8:b:102::2 (2001:db8:b:102::2)  54.253 ms  47.515 ms  50.478 ms
+         5  2001:db8:b:2::1 (2001:db8:b:2::1)  46.022 ms  43.700 ms  53.930 ms
+    \end{lstlisting}
+
+    \item \textbf{Traceroute srv2} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute -6 2001:DB8:B:1::1
+        traceroute to 2001:DB8:B:1::1 (2001:db8:b:1::1), 30 hops max, 72 byte packets
+         1  2001:db8:b:2::b (2001:db8:b:2::b)  13.304 ms  12.684 ms  8.211 ms
+         2  2001:db8:b:102::1 (2001:db8:b:102::1)  13.840 ms  14.518 ms  30.063 ms
+         3  2002:b6f:b0b:1::1 (2002:b6f:b0b:1::1)  62.546 ms  25.430 ms  30.650 ms
+         4  2001:db8:b:101::2 (2001:db8:b:101::2)  29.493 ms  33.309 ms  38.567 ms
+         5  2001:db8:b:1::1 (2001:db8:b:1::1)  44.072 ms  74.587 ms  88.108 ms
+    \end{lstlisting}
+
+\end{itemize}
+
+
+\subsection{Přístup k internetu VRF\_B}
+\subsubsection{Test konektivity}
+
+\begin{itemize}
+    \item \textbf{Traceroute srv1 - PeNet} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 2001:7:8:9::1
+        traceroute to 2001:7:8:9::1 (2001:7:8:9::1), 30 hops max, 72 byte packets
+         1  2001:db8:b:1::b (2001:db8:b:1::b)  30.939 ms  24.769 ms  20.949 ms
+         2  2001:db8:b:101::1 (2001:db8:b:101::1)  28.574 ms  24.225 ms  40.881 ms
+         3  2002:2121:2121:1::1 (2002:2121:2121:1::1)  106.270 ms  43.055 ms  32.814 ms
+    \end{lstlisting}
+
+    \item \textbf{Traceroute srv2 - PeNet} \\
+        \begin{lstlisting}[language=bash, caption={Domain id od pewan0 VRF C OSPV3 12}]
+        inserthostname-here:~$ traceroute 2001:7:8:9::1
+        traceroute to 2001:7:8:9::1 (2001:7:8:9::1), 30 hops max, 72 byte packets
+         1  2001:db8:b:2::b (2001:db8:b:2::b)  19.982 ms  10.143 ms  9.434 ms
+         2  2001:db8:b:102::1 (2001:db8:b:102::1)  17.053 ms  34.715 ms  18.207 ms
+         3  2002:2121:2121:1::1 (2002:2121:2121:1::1)  41.172 ms  32.777 ms  33.232 ms
+    \end{lstlisting}
+
+\end{itemize}
+
+
+
+\end{document}
